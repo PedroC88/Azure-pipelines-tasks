@@ -105,6 +105,29 @@ The three versions must match; the CI build fails when `task.json` and `vss-exte
 - Minor - New backwards-compatible features
 - Major - Breaking changes (for example 2.0.0, which removed the separate installer tasks)
 
+## Dependency Audit
+
+The `Audit dependencies` step (`.github/scripts/audit-gate.js`) audits the whole lock file, **development tools included**, and compares the result with the base branch, so a branch is judged on what it changes:
+
+| Finding | Result |
+| --- | --- |
+| High or critical vulnerability in a shipped (production) dependency | Fails, always |
+| Vulnerability of moderate severity or higher that the base branch does not have (production or development) | Fails: the branch introduces it |
+| Any other finding (already on the base branch, or low severity) | Warning annotation and a row in the job summary |
+
+Runs that are not on `main` (pull requests, and manual or Dependabot-triggered runs) compare against `origin/main`. Runs on `main` have nothing to compare with and only apply the production rule. `npm audit` errors (registry unreachable, no lock file) fail the step instead of passing silently.
+
+The `overrides` block in `package.json` pins the `glob` and `minimatch` versions that Jest's coverage and reporter packages pull in, because the versions Jest 30 ships with are inside published advisory ranges (glob 9 to 15.0.13, minimatch 7 to 11.0.7). The overrides are scoped to those Jest packages so that `azure-pipelines-task-lib`, which needs `minimatch` 3, is not affected. When a new Jest release depends on fixed versions, remove the overrides and run `npm install`.
+
+## Warnings Without Reading Logs
+
+GitHub job status is only green, red or grey, so warnings are surfaced in two other places, both on the run page and on the pull request's Checks tab:
+
+- **Annotations** (yellow triangle): lint warnings (first 10, with file and line), deprecated packages reported by `npm ci`, and audit warnings.
+- **Job summary**: a lint table with counts per rule and an audit table with severity, package, scope and reason.
+
+Errors still fail the step. Run `node --test .github/scripts/audit-gate.test.js` to test the scripts locally.
+
 ## Testing Locally
 
 ### Unit Tests

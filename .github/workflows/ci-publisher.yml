@@ -42,7 +42,7 @@ jobs:
 
     - name: Test version scripts
       shell: bash
-      run: node --test .github/scripts/bump-version.test.js
+      run: node --test .github/scripts/bump-version.test.js .github/scripts/audit-gate.test.js
 
     - name: Check version bump
       # Dependabot pull requests are bumped automatically by the "Bump Version" workflow,
@@ -62,15 +62,37 @@ jobs:
 
     - name: Install dependencies
       working-directory: src/Services/Task.SqlPackage.Publisher
-      run: npm ci
+      shell: bash
+      run: |
+        set -o pipefail
+        npm ci 2>&1 | tee "$RUNNER_TEMP/npm-ci.log"
+        # Deprecation notices are not failures; surface them as warning annotations
+        grep -E '^npm warn deprecated' "$RUNNER_TEMP/npm-ci.log" | sort -u | while read -r line; do
+          echo "::warning title=Deprecated dependency::${line#npm warn deprecated }"
+        done || true
 
-    - name: Audit production dependencies
-      working-directory: src/Services/Task.SqlPackage.Publisher
-      run: npm audit --omit=dev --audit-level=high
+    # Audits the whole lock file, development tools included. A branch fails when it introduces a
+    # vulnerability (moderate or higher) that the base branch does not have, or when a shipped
+    # dependency has a high or critical one. Existing findings are reported as warnings.
+    - name: Audit dependencies
+      shell: bash
+      env:
+        BASE_REF: ${{ github.base_ref || 'main' }}
+      run: |
+        args=(--dir src/Services/Task.SqlPackage.Publisher)
+        # Every run that is not on main compares against main, including dispatched runs
+        if [ "${GITHUB_REF_NAME}" != "main" ] || [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+          args+=(--base-ref "origin/$BASE_REF")
+        fi
+        node .github/scripts/audit-gate.js "${args[@]}"
 
     - name: Lint code
       working-directory: src/Services/Task.SqlPackage.Publisher
-      run: npm run lint
+      shell: bash
+      run: |
+        # Errors fail the step; warnings become annotations and a summary table
+        npx eslint . -f json -o "$RUNNER_TEMP/eslint.json" || true
+        node ../../../.github/scripts/lint-report.js "$RUNNER_TEMP/eslint.json" "$GITHUB_WORKSPACE"
 
     - name: Run tests
       working-directory: src/Services/Task.SqlPackage.Publisher
