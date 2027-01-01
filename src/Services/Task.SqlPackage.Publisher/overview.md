@@ -28,11 +28,10 @@ Or the same thing in YAML:
 - task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(System.DefaultWorkingDirectory)/**/*.dacpac'
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: 'sqlServerAuthentication'
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: 'entraIntegrated'
+    azureSubscription: 'MyAzureRMServiceConnection'
 ```
 
 ## ✨ Features
@@ -84,13 +83,13 @@ In YAML:
   inputs:
     taskNameSelector: SqlTask
     sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: sqlServerAuthentication
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: windowsAuthentication
     sqlAdditionalArguments: '-t 300'
 ```
+
+Windows Authentication uses the account the agent runs as, so it suits self-hosted Windows agents joined to your domain.
 
 ### Run Inline SQL
 
@@ -107,11 +106,11 @@ In YAML:
     sqlInline: |
       SELECT @@VERSION;
       GO
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
     authenticationType: sqlServerAuthentication
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    sqlUsername: '$(sqlUser)'
+    sqlPassword: '$(sqlPassword)'
     inlineAdditionalArguments: '-t 300'
 ```
 

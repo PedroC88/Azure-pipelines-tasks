@@ -10,11 +10,9 @@ steps:
   inputs:
     taskNameSelector: SqlTask
     sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
-    serverName: '$(DatabaseServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: 'sqlServerAuthentication'
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: 'windowsAuthentication'
     sqlAdditionalArguments: '-t 300'
 ```
 
@@ -31,11 +29,11 @@ steps:
         CREATE TABLE dbo.SeedStatus (Id int NOT NULL);
       END
       GO
-    serverName: '$(DatabaseServer)'
-    databaseName: '$(DatabaseName)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
     authenticationType: 'sqlServerAuthentication'
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    sqlUsername: '$(sqlUser)'
+    sqlPassword: '$(sqlPassword)'
     inlineAdditionalArguments: '-t 300'
 ```
 

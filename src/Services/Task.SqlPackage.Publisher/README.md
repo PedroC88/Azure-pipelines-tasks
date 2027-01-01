@@ -37,11 +37,10 @@ In YAML:
   inputs:
     dacpacFile: '$(System.DefaultWorkingDirectory)/**/*.dacpac'
     targetMethod: server
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: sqlServerAuthentication
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: entraIntegrated
+    azureSubscription: 'MyAzureRMServiceConnection'
 ```
 
 ### Execute a SQL Script File
@@ -58,13 +57,13 @@ In YAML:
     taskNameSelector: SqlTask
     sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
     targetMethod: server
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: sqlServerAuthentication
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: windowsAuthentication
     sqlAdditionalArguments: '-t 300'
 ```
+
+Windows Authentication uses the account the agent runs as, so it suits self-hosted Windows agents joined to your domain.
 
 ### Execute Inline SQL
 
@@ -84,11 +83,11 @@ In YAML:
         CREATE TABLE dbo.SeedStatus (Id int NOT NULL);
       END
       GO
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
     authenticationType: sqlServerAuthentication
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    sqlUsername: '$(sqlUser)'
+    sqlPassword: '$(sqlPassword)'
     inlineAdditionalArguments: '-t 300'
 ```
 
