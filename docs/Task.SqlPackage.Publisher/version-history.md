@@ -1,5 +1,13 @@
 # Version History
 
+## v2.1.1
+**Date:** January 2027
+
+### Changes
+- Marketplace listing: replaced the cropped form screenshots with one 1366x768 overview image
+- Added SECURITY.md (security policy) and linked it from the support policy
+- Removed the Marketplace-hosted copy of the license (the MIT license badge and the repository `LICENSE` file remain)
+
 ## v2.1.0
 **Date:** January 2027
 

@@ -4,7 +4,7 @@ Thanks for helping improve SqlPackage Publisher. Bug reports, fixes and document
 
 ## Reporting problems
 
-Open an issue using the bug-report form. It asks for the task version, agent OS, YAML and log, which is what is needed to reproduce most problems. Setting the pipeline variable `System.Debug` to `true` gives a detailed log. Report security problems privately, see [SUPPORT.md](SUPPORT.md).
+Open an issue using the bug-report form. It asks for the task version, agent OS, YAML and log, which is what is needed to reproduce most problems. Setting the pipeline variable `System.Debug` to `true` gives a detailed log. Report security problems privately, see [SECURITY.md](SECURITY.md).
 
 ## Development setup
 

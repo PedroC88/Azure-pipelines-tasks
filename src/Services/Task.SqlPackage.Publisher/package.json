@@ -1,6 +1,6 @@
 {
   "name": "sqlpackage-publisher",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Azure Pipelines task to deploy SQL Server dacpac files using SqlPackage",
   "main": "index.js",
   "scripts": {
@@ -9,10 +9,9 @@
     "test:coverage": "jest --coverage",
     "lint": "eslint .",
     "clean": "node -e \"const fs=require('fs');['dist','lib','node_modules_minimal','node_modules_temp','coverage'].forEach(d=>{try{fs.rmSync(d,{recursive:true,force:true})}catch(e){}});fs.readdirSync('.').filter(f=>f.endsWith('.vsix')).forEach(f=>fs.unlinkSync(f))\"",
-    "copy-license": "node -e \"require('fs').copyFileSync('../../../LICENSE','license.md')\"",
     "prepare-minimal": "powershell -ExecutionPolicy Bypass -File prepare-minimal.ps1",
     "restore-modules": "powershell -ExecutionPolicy Bypass -File restore-modules.ps1",
-    "prepackage": "npm run build && npm run copy-license && npm run prepare-minimal",
+    "prepackage": "npm run build && npm run prepare-minimal",
     "package": "npx tfx-cli extension create --manifest-globs vss-extension.json --output-path .",
     "postpackage": "npm run restore-modules"
   },
