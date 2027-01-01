@@ -129,15 +129,97 @@ describe('SqlPackage Publisher Tests', () => {
                 serverName: 'myserver',
                 databaseName: 'mydb',
                 authenticationType: 'windowsAuthentication',
+                versionType: 'specific',
                 sqlPackageVersionSpec: '170.2.70.1',
+                checkForNewerMatch: 'false',
                 installDirectory: '/tools'
             }[name] || ''));
             (tl.getBoolInput as jest.Mock).mockReturnValue(true);
 
             await run();
 
-            expect(ensureSqlPackage).toHaveBeenCalledWith('170.2.70.1', true, '/tools');
+            expect(tl.getBoolInput).toHaveBeenCalledWith('forceRedownload', false);
+            expect(ensureSqlPackage).toHaveBeenCalledWith('170.2.70.1', true, '/tools', false);
             expect(ensureSqlCmd).not.toHaveBeenCalled();
+        });
+
+        describe('version selection', () => {
+            const inputs = (extra: Record<string, string>) => mockGetInput.mockReset().mockImplementation((name: string) => ({
+                taskNameSelector: 'DacpacTask',
+                targetMethod: 'server',
+                serverName: 'myserver',
+                databaseName: 'mydb',
+                authenticationType: 'windowsAuthentication',
+                ...extra
+            } as Record<string, string>)[name] || '');
+
+            beforeEach(() => {
+                mockGetPathInput.mockReturnValueOnce('/path/to/test.dacpac');
+            });
+
+            it('uses the newest release when Version is Latest', async () => {
+                inputs({});
+
+                await run();
+
+                expect(ensureSqlPackage).toHaveBeenCalledWith('latest', false, undefined, true);
+                expect(tl.warning).not.toHaveBeenCalled();
+            });
+
+            it('checks for a newer matching version by default for a specific version', async () => {
+                inputs({ versionType: 'specific', sqlPackageVersionSpec: ' 170 ' });
+
+                await run();
+
+                expect(ensureSqlPackage).toHaveBeenCalledWith('170', false, undefined, true);
+            });
+
+            it('passes the toggle through when it is off', async () => {
+                inputs({ versionType: 'specific', sqlPackageVersionSpec: '170', checkForNewerMatch: 'false' });
+
+                await run();
+
+                expect(ensureSqlPackage).toHaveBeenCalledWith('170', false, undefined, false);
+            });
+
+            it('warns that a typed version is ignored while Version is Latest', async () => {
+                inputs({ sqlPackageVersionSpec: '170.2.70.1' });
+
+                await run();
+
+                expect(ensureSqlPackage).toHaveBeenCalledWith('latest', false, undefined, true);
+                expect(tl.warning).toHaveBeenCalledWith(expect.stringContaining('ignored because Version is set to Latest'));
+            });
+
+            it('does not warn for an explicit latest spec', async () => {
+                inputs({ sqlPackageVersionSpec: 'latest' });
+
+                await run();
+
+                expect(tl.warning).not.toHaveBeenCalled();
+            });
+
+            it('fails when Specific version is selected without a version', async () => {
+                inputs({ versionType: 'specific' });
+
+                await run();
+
+                expect(ensureSqlPackage).not.toHaveBeenCalled();
+                expect(mockSetResult).toHaveBeenCalledWith(tl.TaskResult.Failed, expect.stringContaining('no version was entered'));
+            });
+
+            it('uses sqlCmdVersionSpec for script deployments', async () => {
+                inputs({ taskNameSelector: 'SqlTask', versionType: 'specific', sqlCmdVersionSpec: '1.8', sqlPackageVersionSpec: '170' });
+                mockGetPathInput.mockReset().mockImplementation((name: string) =>
+                    name === 'sqlFile' ? '/scripts/deploy.sql' : '/agent/_work/1/s');
+                (tl.findMatch as jest.Mock).mockReturnValue(['/scripts/deploy.sql']);
+                (fs.statSync as jest.Mock).mockReturnValue({ isFile: () => true });
+
+                await run();
+
+                expect(ensureSqlCmd).toHaveBeenCalledWith('1.8', false, undefined, true);
+                expect(ensureSqlPackage).not.toHaveBeenCalled();
+            });
         });
     });
 
@@ -1322,7 +1404,7 @@ describe('SqlPackage Publisher Tests', () => {
             await run();
 
             expect(ensureSqlPackage).not.toHaveBeenCalled();
-            expect(ensureSqlCmd).toHaveBeenCalledWith('latest', false, undefined);
+            expect(ensureSqlCmd).toHaveBeenCalledWith('latest', false, undefined, true);
             expect(tl.setResult).toHaveBeenCalledWith(tl.TaskResult.Succeeded, expect.any(String));
         });
 

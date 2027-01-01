@@ -26,7 +26,7 @@
 
 ### SqlPackage or sqlcmd could not be provisioned
 
-**Cause:** The task downloads the tool itself. It fails if the agent cannot reach GitHub, or if `sqlPackageVersionSpec` / `sqlCmdVersionSpec` matches no release ("No SqlPackage version matching ... found").
+**Cause:** The task downloads the tool itself. It fails if the agent cannot reach GitHub, or, with `versionType: specific`, if `sqlPackageVersionSpec` / `sqlCmdVersionSpec` matches no release ("No SqlPackage version matching ... found").
 
 **Solution:**
 Check agent outbound access and the version spec, or pin an exact version. Use `installDirectory` to keep a persistent per-version copy on self-hosted agents:

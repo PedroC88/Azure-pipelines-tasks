@@ -5,14 +5,15 @@
 
 ### Changes
 - **One flow for the tool cache and `installDirectory`.** Both are now the same store, `<root>/<Tool>/<version>/`, and the folder is added to PATH either way. `installDirectory` only changes the root, which is the agent tool cache by default
-- **`latest` always checks GitHub** for the newest release and downloads it only when that exact version is not installed yet. Older versions stay installed
-- **A specific version is used from the store when it is there,** with no network call: a full version (`170.2.70.1`, `1.8.0`) must be installed exactly, a partial one (`170`, `170.2`, `1`) uses the highest installed match. Otherwise the newest matching release is downloaded
+- **New `versionType` input** (Latest by default, or Specific version). **Latest** always checks GitHub for the newest release and downloads it only when that exact version is not installed yet. Older versions stay installed
+- **Specific version** shows the version box and the new `checkForNewerMatch` toggle (on by default). With it on, every run asks GitHub for the newest release that still matches the version (for example `170` finds the newest `170.x`) and downloads it only when it is newer than what is installed, so an older installed match never keeps an outdated version in use. With it off, an installed match is used without contacting GitHub. A complete version (`170.2.70.1`, `1.8.0`) has no newer match, so an installed copy is always used without a check
 - **New input `forceRedownload`** (default false) replaces `checkLatest`: it always resolves online and replaces the installed copy, to repair a damaged install
 - Installs are staged in a private folder and moved into place in one step, so jobs that share an install directory never see a half-copied tool
 - Documentation: added the rationale for the task (provision SqlPackage or sqlcmd per pipeline without preinstalling software on shared agents) to the Marketplace overview, READMEs and extension description, screenshots and matching YAML examples
 
 ### Upgrade notes
 - `checkLatest` was removed. A pipeline that still sets it keeps working, the input is ignored. Use `forceRedownload: true` to re-download, or just use `latest`, which now always checks
+- **Pinned versions need `versionType: specific`.** `sqlPackageVersionSpec` and `sqlCmdVersionSpec` are used only when `versionType` is `specific`; the task logs a warning when a version is set while `versionType` is Latest. Add `versionType: specific` next to an existing pinned version
 - Tools that 2.0.x put in the agent tool cache (`<tools>/SqlPackage/170.2.70-1/x64`) are not reused; each version is downloaded once more into the new layout
 
 ## v2.0.0

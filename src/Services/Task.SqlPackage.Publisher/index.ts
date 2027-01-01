@@ -580,6 +580,28 @@ async function addSqlCmdAuthentication(
     }
 }
 
+/**
+ * Reads the Version dropdown. 'Latest' (default) always means the newest release. 'Specific
+ * version' uses the version typed in `specInput` and the 'Check for Newer Matching Version' toggle.
+ */
+function getVersionSelection(specInput: string): { spec: string; checkForNewer: boolean } {
+    const versionType = tl.getInput('versionType', false);
+    const spec = (tl.getInput(specInput, false) || '').trim();
+
+    if (versionType !== 'specific') {
+        if (spec && spec.toLowerCase() !== 'latest') {
+            tl.warning(`${specInput} '${spec}' is ignored because Version is set to Latest. Set versionType: specific to use it.`);
+        }
+        return { spec: 'latest', checkForNewer: true };
+    }
+
+    if (!spec) {
+        throw new Error(`Version is set to 'Specific version' but no version was entered (${specInput}).`);
+    }
+    const checkForNewer = (tl.getInput('checkForNewerMatch', false) || 'true').toLowerCase() !== 'false';
+    return { spec, checkForNewer };
+}
+
 export async function run() {
     try {
         // Get inputs
@@ -645,10 +667,12 @@ export async function run() {
                 args.push('-i', inputFile);
                 args.push(...parseSqlCmdArguments(scriptArguments));
 
+                const sqlCmdVersion = getVersionSelection('sqlCmdVersionSpec');
                 await ensureSqlCmd(
-                    tl.getInput('sqlCmdVersionSpec', false) || 'latest',
+                    sqlCmdVersion.spec,
                     tl.getBoolInput('forceRedownload', false),
-                    tl.getInput('installDirectory', false) || undefined
+                    tl.getInput('installDirectory', false) || undefined,
+                    sqlCmdVersion.checkForNewer
                 );
 
                 console.log(taskNameSelector === 'SqlTask'
@@ -765,10 +789,12 @@ export async function run() {
         }
 
         // Provision SqlPackage (tool cache or install directory) and add it to PATH
+        const sqlPackageVersion = getVersionSelection('sqlPackageVersionSpec');
         await ensureSqlPackage(
-            tl.getInput('sqlPackageVersionSpec', false) || 'latest',
+            sqlPackageVersion.spec,
             tl.getBoolInput('forceRedownload', false),
-            tl.getInput('installDirectory', false) || undefined
+            tl.getInput('installDirectory', false) || undefined,
+            sqlPackageVersion.checkForNewer
         );
 
         // Execute SqlPackage

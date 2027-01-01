@@ -134,23 +134,76 @@ describe('provisionTool', () => {
             expect(downloadCalls).toEqual(['1.9.0']);
         });
 
-        it('uses the highest installed version that matches a partial spec, without going online', async () => {
+        it('with check for newer off, uses the highest installed version that matches a partial spec, without going online', async () => {
             install('1.8.0');
             install('1.9.0');
             install('1.10.0');
             install('2.0.0');
 
-            const result = await provisionTool(tool, '1', false);
+            const result = await provisionTool(tool, '1', false, undefined, false);
 
             expect(result).toBe(dirOf('1.10.0'));
             expect(resolveCalls).toEqual([]);
+        });
+
+        it('with check for newer off, keeps an older installed match even though a newer release exists', async () => {
+            install('1.8.0');
+
+            const result = await provisionTool(tool, '1', false, undefined, false);
+
+            expect(result).toBe(dirOf('1.8.0'));
+            expect(downloadCalls).toEqual([]);
+        });
+
+        it('with check for newer on (default), always asks online for a partial spec', async () => {
+            install('1.9.0');
+
+            await provisionTool(tool, '1', false);
+
+            expect(resolveCalls).toEqual(['1']);
+            expect(downloadCalls).toEqual([]); // 1.9.0 is already the newest 1.x
+        });
+
+        it('with check for newer on, downloads the newer match and keeps the old one', async () => {
+            install('1.8.0');
+
+            const result = await provisionTool(tool, '1', false);
+
+            expect(result).toBe(dirOf('1.9.0'));
+            expect(downloadCalls).toEqual(['1.9.0']);
+            expect(fs.existsSync(path.join(dirOf('1.8.0'), exe))).toBe(true);
+        });
+
+        it('with check for newer on, never jumps to a release that no longer matches the spec', async () => {
+            install('1.8.0');
+            online = ['2.0.1', '2.0.0', '1.8.0']; // nothing newer in 1.x
+
+            const result = await provisionTool(tool, '1', false);
+
+            expect(result).toBe(dirOf('1.8.0'));
+            expect(downloadCalls).toEqual([]);
+        });
+
+        it('with check for newer on, does not go online for an installed full version (nothing newer can match)', async () => {
+            install('2.0.0');
+
+            await provisionTool(tool, '2.0.0', false, undefined, true);
+
+            expect(resolveCalls).toEqual([]);
+        });
+
+        it('with check for newer on, fails when the check cannot reach the release source', async () => {
+            install('1.8.0');
+            releaseFail = true;
+
+            await expect(provisionTool(tool, '1', false)).rejects.toThrow('GitHub unreachable');
         });
 
         it('does not treat 1 as a match for 10.x or 17', async () => {
             install('10.0.0');
             install('17.2.0');
 
-            const result = await provisionTool(tool, '1', false);
+            const result = await provisionTool(tool, '1', false, undefined, false);
 
             expect(result).toBe(dirOf('1.9.0'));
             expect(downloadCalls).toEqual(['1.9.0']);
@@ -206,11 +259,31 @@ describe('provisionTool', () => {
         it('goes online for a partial spec even when a match is installed', async () => {
             install('1.8.0');
 
-            const result = await provisionTool(tool, '1', true);
+            const result = await provisionTool(tool, '1', true, undefined, false);
 
             expect(resolveCalls).toEqual(['1']);
             expect(result).toBe(dirOf('1.9.0'));
             expect(downloadCalls).toEqual(['1.9.0']);
+        });
+
+        it('takes precedence over check for newer: a specific version is re-downloaded even when it is already the newest match', async () => {
+            install('1.9.0', toolsDirectory, 'damaged');
+
+            const result = await provisionTool(tool, '1', true, undefined, true);
+
+            expect(resolveCalls).toEqual(['1']);
+            expect(downloadCalls).toEqual(['1.9.0']);
+            expect(fs.readFileSync(path.join(result, exe), 'utf8')).toMatch(/^binary 1.9.0/);
+        });
+
+        it('gives the same result with check for newer on or off', async () => {
+            install('1.8.0');
+
+            const withCheck = await provisionTool(tool, '1', true, undefined, true);
+            const withoutCheck = await provisionTool(tool, '1', true, undefined, false);
+
+            expect(withCheck).toBe(withoutCheck);
+            expect(downloadCalls).toEqual(['1.9.0', '1.9.0']);
         });
 
         it('keeps the installed copy when the download fails', async () => {

@@ -10,7 +10,7 @@ This task lets you deploy database projects (DACPACs) or run SQL scripts with sq
 
 - Tools are downloaded on demand and kept in the agent tools cache (or in a per-version folder under `installDirectory`), so a version is downloaded once per agent and reused afterwards.
 - A tool is only added to the PATH of the pipeline job that runs the task. Nothing is installed system-wide, so two pipelines on the same agent can use different versions side by side.
-- Pin an exact version (for example `sqlPackageVersionSpec: '170.2.70.1'`) for repeatable deployments, or use `latest`.
+- Use the newest release by default (`versionType: latest` checks GitHub on every run and downloads only a version that is not installed yet), or set `versionType: specific` and pin a version (for example `sqlPackageVersionSpec: '170.2.70.1'`) for repeatable deployments.
 
 ## Features
 
@@ -91,7 +91,7 @@ In YAML:
     inlineAdditionalArguments: '-t 300'
 ```
 
-SQL script modes run `sqlcmd` (the cross-platform go-sqlcmd executable), which the task downloads automatically (version set by `sqlCmdVersionSpec`, default `latest`). Script arguments use sqlcmd options; DACPAC `additionalArguments` continue to use SqlPackage options.
+SQL script modes run `sqlcmd` (the cross-platform go-sqlcmd executable), which the task downloads automatically (newest release by default, or the version set by `sqlCmdVersionSpec` when `versionType` is `specific`). Script arguments use sqlcmd options; DACPAC `additionalArguments` continue to use SqlPackage options.
 
 ### Using Entra Integrated Authentication (Service Connection)
 
@@ -120,7 +120,7 @@ SQL script modes run `sqlcmd` (the cross-platform go-sqlcmd executable), which t
 
 ### Choosing Tool Versions
 
-The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. Pin an exact version for repeatable deployments:
+The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. By default (`versionType: latest`) every run asks GitHub for the newest release and downloads it only when that version is not installed yet. Choose `versionType: specific` to pin a version:
 
 ```yaml
 - task: SqlPackagePublisher@2
@@ -129,12 +129,15 @@ The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has t
     serverName: '$(SqlServer)'
     databaseName: '$(DatabaseName)'
     authenticationType: 'windowsAuthentication'
+    versionType: specific
     sqlPackageVersionSpec: '170.2.70.1'   # SQL scripts use sqlCmdVersionSpec instead
 ```
 
+With a partial version such as `170` or `170.2`, the task uses the newest release that starts with it. `checkForNewerMatch` (on by default) checks GitHub on every run and downloads that release only when it is newer than what is installed, so the agent never keeps using an older `170.x` just because it is already there. Turn it off to always use an installed match without contacting GitHub. A complete version such as `170.2.70.1` has no newer match, so an installed copy is used without a check.
+
 On self-hosted agents, keep the tools in a folder you control. Each build gets its own subfolder (`<installDirectory>/SqlPackage/<version>`), so different versions never collide. Add it to the task inputs, for example `installDirectory: 'D:\agent-tools'`.
 
-See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `forceRedownload` and how cached versions are reused.
+See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version choices, `forceRedownload` and how cached versions are reused.
 
 ## Development
 

@@ -146,14 +146,15 @@ const sqlCmdTool: ToolDefinition<ResolvedRelease> = {
 /**
  * Makes sqlcmd available on PATH, installed in <root>/SqlCmd/<version>/ where the root is the
  * agent tool cache or, when given, the install directory. 'latest' always checks GitHub for
- * the newest release; a specific version is taken from the root when it is there and
- * downloaded otherwise; forceRedownload replaces the installed copy.
+ * the newest release. A specific version also checks GitHub for a newer matching release unless
+ * checkForNewer is off, in which case an installed match is used; forceRedownload replaces the
+ * installed copy.
  * Returns the folder that contains the sqlcmd executable.
  */
-export async function ensureSqlCmd(versionSpec: string, forceRedownload: boolean, installDirectory?: string): Promise<string> {
+export async function ensureSqlCmd(versionSpec: string, forceRedownload: boolean, installDirectory?: string, checkForNewer = true): Promise<string> {
     const spec = (versionSpec || 'latest').trim() || 'latest';
 
-    const toolPath = await provisionTool(sqlCmdTool, spec, forceRedownload, installDirectory);
+    const toolPath = await provisionTool(sqlCmdTool, spec, forceRedownload, installDirectory, checkForNewer);
 
     tr.prependPath(toolPath);
     tl.setVariable('SqlCmdRoot', toolPath);

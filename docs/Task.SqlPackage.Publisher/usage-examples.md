@@ -37,7 +37,7 @@ steps:
     inlineAdditionalArguments: '-t 300'
 ```
 
-SQL script modes download `sqlcmd` automatically (version set by `sqlCmdVersionSpec`, default `latest`). The script-specific argument inputs use sqlcmd options; the existing `additionalArguments` input remains for SqlPackage DACPAC deployments.
+SQL script modes download `sqlcmd` automatically (newest release by default, or the version set by `sqlCmdVersionSpec` when `versionType` is `specific`). The script-specific argument inputs use sqlcmd options; the existing `additionalArguments` input remains for SqlPackage DACPAC deployments.
 
 ### Deploy with Windows Authentication
 ```yaml
@@ -117,10 +117,20 @@ steps:
     authenticationType: 'sqlServerAuthentication'
     sqlUsername: '$(DatabaseUser)'
     sqlPassword: '$(DatabasePassword)'
+    versionType: specific
     sqlPackageVersionSpec: '170.2.70.1'   # exact build; '170' or '170.2' pick the newest matching build
 ```
 
-How the version is chosen: `latest` always asks GitHub for the newest release and downloads it only if that version is not installed yet. A specific version is taken from the agent when it is already there and downloaded otherwise: a full version (`170.2.70.1`) must be installed exactly, a partial one (`170` or `170.2`) uses the highest installed match, or the newest matching release when none is installed. Use the full four-part version for repeatable deployments, which also work without contacting GitHub once installed.
+How the version is chosen:
+
+| Version | Every run |
+|---|---|
+| `latest` (default) | Asks GitHub for the newest release and downloads it only when that version is not installed yet. |
+| `specific`, complete version (`170.2.70.1`) | Uses the installed copy with no network call, or downloads that exact version if it is missing. |
+| `specific`, partial version (`170`, `170.2`), `checkForNewerMatch` on (default) | Asks GitHub for the newest release that starts with the version and downloads it only when it is newer than what is installed. |
+| `specific`, partial version, `checkForNewerMatch` off | Uses the highest installed match with no network call, or downloads the newest match when none is installed. An older match can stay in use. |
+
+`forceRedownload` replaces the installed copy in every case.
 
 ### Pin the sqlcmd version for SQL scripts
 ```yaml
@@ -134,7 +144,8 @@ steps:
     authenticationType: 'sqlServerAuthentication'
     sqlUsername: '$(SqlUser)'
     sqlPassword: '$(SqlPassword)'
-    sqlCmdVersionSpec: '1.8.0'   # or '1.8', '1', 'latest'
+    versionType: specific
+    sqlCmdVersionSpec: '1.8.0'   # or '1.8' or '1' for the newest matching release
 ```
 
 ### Keep tools in a persistent folder (self-hosted agents)
@@ -147,8 +158,24 @@ steps:
     serverName: 'myserver'
     databaseName: 'MyDatabase'
     authenticationType: 'windowsAuthentication'
+    versionType: specific
     sqlPackageVersionSpec: '170.2.70.1'
     installDirectory: 'D:\agent-tools'
+```
+
+### Track the newest release of a major version
+With a partial version, the newest matching release is used and downloaded once, for example `170` moves from `170.2.70.1` to `170.2.70.2` when that is published, but never to a `171`.
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    serverName: 'myserver'
+    databaseName: 'MyDatabase'
+    authenticationType: 'windowsAuthentication'
+    versionType: specific
+    sqlPackageVersionSpec: '170'
+    # checkForNewerMatch: true is the default; set it to false to keep whatever 170.x is installed
 ```
 
 ### Repair a damaged install
@@ -161,6 +188,7 @@ steps:
     serverName: 'myserver'
     databaseName: 'MyDatabase'
     authenticationType: 'windowsAuthentication'
+    versionType: specific
     sqlPackageVersionSpec: '170.2.70.1'
     forceRedownload: true
 ```

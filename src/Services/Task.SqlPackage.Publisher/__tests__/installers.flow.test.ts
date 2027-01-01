@@ -131,16 +131,30 @@ describe('SqlPackage provisioning', () => {
         expect(mockDownload).not.toHaveBeenCalled();
     });
 
-    it('reuses the highest installed build matching a partial spec without going online', async () => {
+    it('with check for newer off, reuses the highest installed build matching a partial spec without going online', async () => {
         for (const v of ['162.0.52.1', '170.2.69.1', '170.2.70.1', '170.2.70.2']) {
             fs.mkdirSync(path.join(toolsDirectory, 'SqlPackage', v), { recursive: true });
             fs.writeFileSync(path.join(toolsDirectory, 'SqlPackage', v, 'sqlpackage.exe'), 'x');
         }
 
-        const result = await ensureSqlPackage('170.2', false);
+        const result = await ensureSqlPackage('170.2', false, undefined, false);
 
         expect(path.basename(result)).toBe('170.2.70.2');
         expect(mockDownload).not.toHaveBeenCalled();
+    });
+
+    it('with check for newer on, a partial spec moves to the newer matching build and keeps the old one', async () => {
+        githubReleases(sqlPackageReleases);
+        extractsTo(tr.extractZip as jest.Mock, 'sqlpackage.exe');
+        const older = path.join(toolsDirectory, 'SqlPackage', '170.2.70.1');
+        fs.mkdirSync(older, { recursive: true });
+        fs.writeFileSync(path.join(older, 'sqlpackage.exe'), 'old');
+
+        const result = await ensureSqlPackage('170.2', false);
+
+        expect(path.basename(result)).toBe('170.2.70.2');
+        expect(fs.existsSync(path.join(older, 'sqlpackage.exe'))).toBe(true);
+        expect(downloadedUrls).toContain('https://dl/170.2.70.2.zip');
     });
 
     it('force redownload replaces the installed copy', async () => {
@@ -282,7 +296,7 @@ describe('SqlCmd provisioning', () => {
         fs.writeFileSync(path.join(target, 'sqlcmd.exe'), 'x');
 
         await expect(ensureSqlCmd('1.8.0', false)).resolves.toBe(target);
-        await expect(ensureSqlCmd('1', false)).resolves.toBe(target);
+        await expect(ensureSqlCmd('1', false, undefined, false)).resolves.toBe(target);
         expect(mockDownload).not.toHaveBeenCalled();
     });
 

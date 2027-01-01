@@ -331,15 +331,16 @@ const sqlPackageTool: ToolDefinition<SqlPackageVersion> = {
 /**
  * Makes SqlPackage available on PATH, installed in <root>/SqlPackage/<version>/ where the root
  * is the agent tool cache or, when given, the install directory. 'latest' always checks GitHub
- * for the newest build; a specific version is taken from the root when it is there and
- * downloaded otherwise; forceRedownload replaces the installed copy.
+ * for the newest build. A specific version also checks GitHub for a newer matching build unless
+ * checkForNewer is off, in which case an installed match is used; forceRedownload replaces the
+ * installed copy.
  * Returns the folder that contains the sqlpackage executable.
  */
-export async function ensureSqlPackage(versionSpec: string, forceRedownload: boolean, installDirectory?: string): Promise<string> {
+export async function ensureSqlPackage(versionSpec: string, forceRedownload: boolean, installDirectory?: string, checkForNewer = true): Promise<string> {
     const isDebug = tl.getVariable('System.Debug') === 'true';
     const spec = (versionSpec || 'latest').trim() || 'latest';
 
-    const toolPath = await provisionTool(sqlPackageTool, spec, forceRedownload, installDirectory);
+    const toolPath = await provisionTool(sqlPackageTool, spec, forceRedownload, installDirectory, checkForNewer);
 
     if (isDebug) console.log(`Adding ${toolPath} to PATH`);
     tr.prependPath(toolPath);

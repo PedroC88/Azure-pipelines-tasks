@@ -23,8 +23,9 @@ Core workflow:
 
 ### 3. Tool Provisioning (`toolStore.ts`, `sqlPackageInstaller.ts`, `sqlCmdInstaller.ts`, `installUtils.ts`)
 One flow serves both tools and both locations. The store is `<root>/<Tool>/<version>/`, where the root is the agent tool cache, or `installDirectory` when it is set; the version folder is added to PATH either way.
-- `latest`: always asks GitHub for the newest release (SqlPackage falls back to a built-in default version if GitHub cannot be reached), and downloads it only when that version is not in the store
-- A specific version: used from the store when it is there, with no network call. A full version must be installed exactly; a partial one (`170`, `170.2`) uses the highest installed match. Otherwise the newest matching release is downloaded
+- `latest` (the `versionType` default): always asks GitHub for the newest release (SqlPackage falls back to a built-in default version if GitHub cannot be reached), and downloads it only when that version is not in the store
+- A specific version with `checkForNewerMatch` on (default): always asks GitHub for the newest release that matches the version and downloads it only when it is not in the store yet, so an older installed match never keeps an outdated version in use. A full version (`170.2.70.1`) cannot have a newer match, so an installed copy is used without a check
+- A specific version with `checkForNewerMatch` off: an installed match is used with no network call (a partial version uses the highest installed match); otherwise the newest matching release is downloaded
 - `forceRedownload`: always resolves online and replaces the installed copy
 - Installs are copied into a private `<version>.installing-*` folder and moved into place with one rename, so concurrent jobs never see a partial install
 - The full version, including the SqlPackage build number (`170.2.70.1`), names the folder, so a different build is never mistaken for an installed one

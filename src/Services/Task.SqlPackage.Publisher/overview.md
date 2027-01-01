@@ -10,7 +10,7 @@ This task lets you deploy database projects (DACPACs) or run SQL scripts with sq
 
 - Tools are downloaded on demand and kept in the agent tools cache (or in a per-version folder under `installDirectory`), so a version is downloaded once per agent and reused afterwards.
 - A tool is only added to the PATH of the pipeline job that runs the task. Nothing is installed system-wide, so two pipelines on the same agent can use different versions side by side.
-- Pin an exact version (for example `sqlPackageVersionSpec: '170.2.70.1'`) for repeatable deployments, or use `latest`.
+- Use the newest release by default (`versionType: latest` checks GitHub on every run and downloads only a version that is not installed yet), or set `versionType: specific` and pin a version (for example `sqlPackageVersionSpec: '170.2.70.1'`) for repeatable deployments.
 
 ## 📄 License
 
@@ -63,8 +63,10 @@ Or the same thing in YAML:
 | `additionalArguments` | Extra SqlPackage arguments | ❌ | - |
 | `sqlAdditionalArguments` | Extra sqlcmd arguments for a script file | ❌ | - |
 | `inlineAdditionalArguments` | Extra sqlcmd arguments for inline SQL | ❌ | - |
-| `sqlPackageVersionSpec` | SqlPackage version to provision for DACPAC deployments (`latest`, `170`, `170.2`, `170.2.70.1`) | ❌ | latest |
-| `sqlCmdVersionSpec` | sqlcmd version to provision for script deployments (`latest`, `1.8`, `1.8.0`) | ❌ | latest |
+| `versionType` | `latest` (always the newest release) or `specific` (the version below) | ❌ | latest |
+| `sqlPackageVersionSpec` | SqlPackage version for DACPAC deployments when `versionType` is `specific` (`170`, `170.2`, `170.2.70.1`) | ✅ (if specific) | - |
+| `sqlCmdVersionSpec` | sqlcmd version for script deployments when `versionType` is `specific` (`1`, `1.8`, `1.8.0`) | ✅ (if specific) | - |
+| `checkForNewerMatch` | With a specific version, check GitHub on every run for a newer release that still matches it | ❌ | true |
 | `forceRedownload` | Download the tool again and replace the installed copy (repairs a damaged install) | ❌ | false |
 | `installDirectory` | Keep tools in `<dir>/SqlPackage/<version>` or `<dir>/SqlCmd/<version>` instead of the agent tool cache | ❌ | tool cache |
 
@@ -204,7 +206,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 
 ### Choosing Tool Versions
 
-The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. `latest` (the default) always checks GitHub for the newest release and downloads it only when that version is not installed yet. A specific version is used from the agent when it is already there and downloaded otherwise. Pin an exact version for repeatable deployments:
+The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. By default (`versionType: latest`) every run asks GitHub for the newest release and downloads it only when that version is not installed yet. Choose `versionType: specific` to pin a version:
 
 ```yaml
 - task: SqlPackagePublisher@2
@@ -213,12 +215,15 @@ The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has t
     serverName: '$(SqlServer)'
     databaseName: '$(DatabaseName)'
     authenticationType: 'windowsAuthentication'
+    versionType: specific
     sqlPackageVersionSpec: '170.2.70.1'   # SQL scripts use sqlCmdVersionSpec instead
 ```
 
+With a partial version such as `170` or `170.2`, the task uses the newest release that starts with it. `checkForNewerMatch` (on by default) checks GitHub on every run and downloads that release only when it is newer than what is installed, so the agent never keeps using an older `170.x` just because it is already there. Turn it off to always use an installed match without contacting GitHub. A complete version such as `170.2.70.1` has no newer match, so an installed copy is used without a check.
+
 On self-hosted agents, keep the tools in a folder you control. Each build gets its own subfolder (`<installDirectory>/SqlPackage/<version>`), so different versions never collide. Add it to the task inputs, for example `installDirectory: 'D:\agent-tools'`.
 
-See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `forceRedownload` and how cached versions are reused.
+See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version choices, `forceRedownload` and how cached versions are reused.
 
 ## 🔧 Complete Pipeline Example
 
@@ -276,7 +281,7 @@ Use in `additionalArguments` field:
 
 ### SqlPackage could not be downloaded
 
-The publisher downloads SqlPackage itself. Check that the agent can reach GitHub and that `sqlPackageVersionSpec` matches a release, e.g.:
+The publisher downloads SqlPackage itself. Check that the agent can reach GitHub and, with `versionType: specific`, that `sqlPackageVersionSpec` matches a release, e.g.:
 
 ```yaml
 - task: SqlPackagePublisher@2  # Then deploy

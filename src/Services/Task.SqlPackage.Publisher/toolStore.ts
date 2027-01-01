@@ -61,17 +61,21 @@ function listInstalledVersions(toolDirectory: string, executableName: string): s
  *
  *  - 'latest': always asks the release source for the newest version, and installs it when
  *    that exact version is not there yet.
- *  - A specific version: an installed match is used as is, with no network call. A full version
- *    must be installed exactly; a partial one (170, 170.2) uses the highest installed match.
- *    Otherwise the newest matching release is downloaded.
- *  - forceRedownload: always resolves online and replaces the installed copy, to repair a
- *    damaged install.
+ *  - A specific version, checkForNewer on (default): always asks the release source for the
+ *    newest version that matches the spec and installs it only when it is not there yet, so an
+ *    older installed match never keeps an outdated version in use. A full version cannot have a
+ *    newer match, so an installed copy of it is used without a check.
+ *  - A specific version, checkForNewer off: an installed match is used as is, with no network
+ *    call (a partial spec uses the highest installed match); otherwise the newest matching
+ *    release is downloaded.
+ *  - forceRedownload: always resolves online and replaces the installed copy.
  */
 export async function provisionTool<T extends { version: string }>(
     tool: ToolDefinition<T>,
     versionSpec: string,
     forceRedownload: boolean,
-    installDirectory?: string
+    installDirectory?: string,
+    checkForNewer = true
 ): Promise<string> {
     const toolDirectory = path.join(getToolRoot(installDirectory), tool.name);
     const executableName = tool.executableName();
@@ -87,7 +91,7 @@ export async function provisionTool<T extends { version: string }>(
             if (isInstalled(versionSpec)) {
                 return reuse(versionSpec);
             }
-        } else {
+        } else if (!checkForNewer) {
             const best = listInstalledVersions(toolDirectory, executableName)
                 .filter(version => tool.matches(version, versionSpec))
                 .sort((x, y) => compareVersions(y, x))[0];
