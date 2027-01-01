@@ -32,6 +32,9 @@
   "content": {
     "details": {
       "path": "overview.md"
+    },
+    "license": {
+      "path": "license.md"
     }
   },
   "repository": {
@@ -61,6 +64,18 @@
       "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/PRIVACY.md"
     }
   },
+  "badges": [
+    {
+      "href": "https://github.com/PedroC88/Azure-pipelines-tasks/actions/workflows/ci-publisher.yml",
+      "uri": "https://img.shields.io/github/actions/workflow/status/PedroC88/Azure-pipelines-tasks/ci-publisher.yml?branch=main&label=CI",
+      "description": "CI status of the main branch"
+    },
+    {
+      "href": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/LICENSE",
+      "uri": "https://img.shields.io/github/license/PedroC88/Azure-pipelines-tasks",
+      "description": "MIT license"
+    }
+  ],
   "branding": {
     "color": "rgb(0, 120, 212)",
     "theme": "light"
@@ -85,6 +100,10 @@
     },
     {
       "path": "overview.md",
+      "addressable": true
+    },
+    {
+      "path": "license.md",
       "addressable": true
     },
     {
