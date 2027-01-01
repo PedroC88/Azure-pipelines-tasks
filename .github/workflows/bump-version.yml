@@ -1,0 +1,105 @@
+name: Bump Version
+
+# Dependabot pull requests change the extension but cannot bump its version, and the Marketplace
+# rejects a publish whose version already exists. This workflow bumps the patch version on the
+# pull request branch (relative to the version on main), adds a version-history entry that lists
+# the updated dependencies, and re-runs CI on the new commit.
+#
+# Pull requests opened by people are not bumped unless they carry the "bump-version" label;
+# otherwise they bump the version themselves, and the "Check version bump" step in the CI
+# workflow fails until they do.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    # Same paths that make CI publish after a merge to main (see ci-publisher.yml)
+    paths:
+      - 'src/Services/Task.SqlPackage.Publisher/**'
+      - '.github/workflows/ci-publisher.yml'
+      - '.github/workflows/cd-publisher.yml'
+
+permissions:
+  contents: write   # push the bump commit to the pull request branch
+  actions: write    # start CI again on the new commit
+
+concurrency:
+  group: bump-version-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  EXTENSION_DIR: src/Services/Task.SqlPackage.Publisher
+  HISTORY_FILE: docs/Task.SqlPackage.Publisher/version-history.md
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    # Dependabot pull requests, or any pull request labelled "bump-version". Only branches in this
+    # repository (a fork's branch cannot be pushed to).
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.actor == 'dependabot[bot]' ||
+       (contains(github.event.pull_request.labels.*.name, 'bump-version') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'bump-version')))
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        if: github.actor == 'dependabot[bot]'
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checkout pull request branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - name: Fetch the base branch
+        env:
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: git fetch origin "$BASE_BRANCH"
+
+      - name: Bump the version and update the version history
+        id: bump
+        env:
+          UPDATED_DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json || '[]' }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: origin/${{ github.event.pull_request.base.ref }}
+        run: |
+          notes=()
+          while IFS= read -r line; do
+            [ -n "$line" ] && notes+=(--note "$line")
+          done < <(node -e '
+            const deps = JSON.parse(process.env.UPDATED_DEPENDENCIES || "[]");
+            if (deps.length === 0) { console.log(process.env.PR_TITLE + " (#" + process.env.PR_NUMBER + ")"); }
+            for (const d of deps) {
+              const from = d.prevVersion ? " from " + d.prevVersion : "";
+              console.log("Updated " + d.dependencyName + from + " to " + d.newVersion);
+            }')
+          node .github/scripts/bump-version.js \
+            --dir "$EXTENSION_DIR" \
+            --base-ref "$BASE_REF" \
+            --history "$HISTORY_FILE" \
+            "${notes[@]}"
+
+      - name: Commit and push
+        id: push
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          NEW_VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: bump version to $NEW_VERSION"
+          git push origin "HEAD:$HEAD_BRANCH"
+
+      # Commits pushed with the workflow token do not start other workflows, so the required
+      # "build" check would never run on the new commit. workflow_dispatch is the exception.
+      - name: Run CI on the bump commit
+        if: steps.push.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: gh workflow run ci-publisher.yml --ref "$HEAD_BRANCH"

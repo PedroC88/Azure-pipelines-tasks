@@ -1,0 +1,21 @@
+# SqlPackage Publisher
+
+> Azure Pipelines extension (task `SqlPackagePublisher@2`) that deploys SQL Server DACPACs with SqlPackage or runs SQL scripts with sqlcmd. It downloads the version of SqlPackage or sqlcmd a pipeline asks for, so nothing needs to be installed on the agent. Works on Windows, Linux and macOS agents (sqlcmd is not available on macOS). Authentication: SQL login, Microsoft Entra ID (service connection), integrated, or a connection string. MIT licensed.
+
+## Use it
+
+- [README](README.md): what the task does, why it exists and YAML examples
+- [Marketplace overview](src/Services/Task.SqlPackage.Publisher/overview.md): inputs, authentication options and version selection
+- [Usage examples](docs/Task.SqlPackage.Publisher/usage-examples.md): pipelines for each deployment type and authentication method
+- [Task definition](src/Services/Task.SqlPackage.Publisher/task.json): the authoritative list of inputs
+
+## Help
+
+- [Troubleshooting](docs/Task.SqlPackage.Publisher/troubleshooting.md)
+- [Support policy](SUPPORT.md) and [privacy policy](PRIVACY.md)
+- [Version history](docs/Task.SqlPackage.Publisher/version-history.md): releases, breaking changes and migration notes
+
+## Contribute
+
+- [Contributing](CONTRIBUTING.md)
+- [Architecture](docs/Task.SqlPackage.Publisher/architecture.md) and [build process](docs/Task.SqlPackage.Publisher/build-process.md)

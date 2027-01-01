@@ -40,14 +40,13 @@ Track changes over time:
 - Release notes
 - Bug fixes
 - Breaking changes
-- Upgrade guide
-- Future roadmap
+- Upgrade guide (1.x to 2.0)
 
 ## Quick Links
 
 **Getting Started:**
-- [Main README](../README.md)
-- [Installation Guide](build-process.md#quick-build)
+- [Extension README](../../src/Services/Task.SqlPackage.Publisher/README.md)
+- [Build Guide](build-process.md#quick-build)
 - [Basic Usage](usage-examples.md#basic-usage)
 
 **Development:**

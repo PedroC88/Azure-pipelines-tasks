@@ -1,27 +1,42 @@
 # SqlPackage Publisher for Azure Pipelines
 
-Deploy SQL Server DACPAC files using SqlPackage or run SQL scripts with sqlcmd. Cross-platform support for Windows, Linux, and macOS agents.
+Deploy SQL Server DACPACs with SqlPackage or run SQL scripts with sqlcmd, without preinstalling anything on the agent. Each pipeline provisions the version it needs. Cross-platform support for Windows, Linux, and macOS agents.
+
+## 💡 Why this task?
+
+The standard SQL deployment task that ships with Azure DevOps expects a SqlPackage version that was provisioned beforehand, at a specific location on the agent. That works well on Microsoft-hosted agents and on self-hosted agents with the software preinstalled. It works less well in environments with a limited number of self-hosted agents that have to build and deploy many different kinds of applications. There, every piece of preinstalled software is one more thing that can conflict with what another team needs, so keeping the preinstalled footprint small reduces errors caused by software version compatibility.
+
+This task lets you deploy database projects (DACPACs) or run SQL scripts with sqlcmd **without preinstalling anything**. Each repository provisions the exact version of SqlPackage or sqlcmd it needs, when its pipeline runs, without affecting any other repository that uses the same agents:
+
+- Tools are downloaded on demand and kept in the agent tools cache (or in a per-version folder under `installDirectory`), so a version is downloaded once per agent and reused afterwards.
+- A tool is only added to the PATH of the pipeline job that runs the task. Nothing is installed system-wide, so two pipelines on the same agent can use different versions side by side.
+- Use the newest release by default (`versionType: latest` checks GitHub on every run and downloads only a version that is not installed yet), or set `versionType: specific` and pin a version (for example `sqlPackageVersionSpec: '170.2.70.1'`) for repeatable deployments.
 
 ## 📄 License
 
-MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blob/develop/LICENSE) for details.
+MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/LICENSE) for details.
 
 ## 🚀 Quick Start
+
+Deploy a DACPAC. Configure it in the pipeline editor:
+
+![SqlPackage Publisher configured to deploy a DACPAC file](images/sql-dacpac-deployment.png)
+
+Or the same thing in YAML:
 
 ```yaml
 - task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(System.DefaultWorkingDirectory)/**/*.dacpac'
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: 'sqlServerAuthentication'
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: 'entraIntegrated'
+    azureSubscription: 'MyAzureRMServiceConnection'
 ```
 
 ## ✨ Features
 
-- **Cross-Platform** - Works on Windows, Linux, and macOS agents
+- **Cross-Platform** - DACPAC deployments run on Windows, Linux, and macOS agents; SQL scripts run on Windows and Linux agents
 - **Multiple Authentication** - Windows, SQL Server, Azure Active Directory, and Entra Integrated (Service Connections)
 - **Publish Profiles** - Support for XML publish profile files
 - **Connection Strings** - Direct connection string support
@@ -48,31 +63,43 @@ MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blo
 | `additionalArguments` | Extra SqlPackage arguments | ❌ | - |
 | `sqlAdditionalArguments` | Extra sqlcmd arguments for a script file | ❌ | - |
 | `inlineAdditionalArguments` | Extra sqlcmd arguments for inline SQL | ❌ | - |
-| `sqlPackageVersionSpec` | SqlPackage version to provision for DACPAC deployments (`latest`, `170`, `170.2`, `170.2.70.1`) | ❌ | latest |
-| `sqlCmdVersionSpec` | sqlcmd version to provision for script deployments (`latest`, `1.8`, `1.8.0`) | ❌ | latest |
-| `checkLatest` | Check online for the newest release matching the version spec instead of using the tool cache | ❌ | false |
-| `installDirectory` | Install into `<dir>/SqlPackage/<version>` or `<dir>/SqlCmd/<version>` instead of the tool cache | ❌ | tool cache |
+| `versionType` | `latest` (always the newest release) or `specific` (the version below) | ❌ | latest |
+| `sqlPackageVersionSpec` | SqlPackage version for DACPAC deployments when `versionType` is `specific` (`170`, `170.2`, `170.2.70.1`) | ✅ (if specific) | - |
+| `sqlCmdVersionSpec` | sqlcmd version for script deployments when `versionType` is `specific` (`1`, `1.8`, `1.8.0`) | ✅ (if specific) | - |
+| `checkForNewerMatch` | With a specific version, check GitHub on every run for a newer release that still matches it | ❌ | true |
+| `forceRedownload` | Download the tool again and replace the installed copy (repairs a damaged install) | ❌ | false |
+| `installDirectory` | Keep tools in `<dir>/SqlPackage/<version>` or `<dir>/SqlCmd/<version>` instead of the agent tool cache | ❌ | tool cache |
 
 ## 📖 Usage Examples
 
 ### Run a SQL Script File
 
-Install sqlcmd with the companion task before selecting SQL script mode:
+sqlcmd is downloaded automatically when a SQL script mode is selected. In the pipeline editor:
+
+![SqlPackage Publisher configured to run a SQL script file](images/sql-file-deployment.png)
+
+In YAML:
 
 ```yaml
 - task: SqlPackagePublisher@2
   inputs:
     taskNameSelector: SqlTask
     sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: sqlServerAuthentication
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: windowsAuthentication
     sqlAdditionalArguments: '-t 300'
 ```
 
+Windows Authentication uses the account the agent runs as, so it suits self-hosted Windows agents joined to your domain.
+
 ### Run Inline SQL
+
+In the pipeline editor:
+
+![SqlPackage Publisher configured to run an inline SQL script](images/sql-script-deployment.png)
+
+In YAML:
 
 ```yaml
 - task: SqlPackagePublisher@2
@@ -81,11 +108,11 @@ Install sqlcmd with the companion task before selecting SQL script mode:
     sqlInline: |
       SELECT @@VERSION;
       GO
-    serverName: '$(SqlServer)'
-    databaseName: '$(DatabaseName)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
     authenticationType: sqlServerAuthentication
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    sqlUsername: '$(sqlUser)'
+    sqlPassword: '$(sqlPassword)'
     inlineAdditionalArguments: '-t 300'
 ```
 
@@ -112,6 +139,17 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
     serverName: 'localhost'
     databaseName: 'MyDatabase'
     authenticationType: 'windowsAuthentication'
+```
+
+### Azure Active Directory (Integrated)
+
+```yaml
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.ArtifactStagingDirectory)/MyDatabase.dacpac'
+    serverName: 'myserver.database.windows.net'
+    databaseName: 'MyDatabase'
+    authenticationType: 'azureActiveDirectory'
 ```
 
 ### SQL Server Authentication
@@ -166,6 +204,27 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
     connectionString: 'Server=myserver;Database=MyDatabase;User Id=sa;Password=$(Password);'
 ```
 
+### Choosing Tool Versions
+
+The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. By default (`versionType: latest`) every run asks GitHub for the newest release and downloads it only when that version is not installed yet. Choose `versionType: specific` to pin a version:
+
+```yaml
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.ArtifactStagingDirectory)/MyDatabase.dacpac'
+    serverName: '$(SqlServer)'
+    databaseName: '$(DatabaseName)'
+    authenticationType: 'windowsAuthentication'
+    versionType: specific
+    sqlPackageVersionSpec: '170.2.70.1'   # SQL scripts use sqlCmdVersionSpec instead
+```
+
+With a partial version such as `170` or `170.2`, the task uses the newest release that starts with it. `checkForNewerMatch` (on by default) checks GitHub on every run and downloads that release only when it is newer than what is installed, so the agent never keeps using an older `170.x` just because it is already there. Turn it off to always use an installed match without contacting GitHub. A complete version such as `170.2.70.1` has no newer match, so an installed copy is used without a check.
+
+On self-hosted agents, keep the tools in a folder you control. Each build gets its own subfolder (`<installDirectory>/SqlPackage/<version>`), so different versions never collide. Add it to the task inputs, for example `installDirectory: 'D:\agent-tools'`.
+
+See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version choices, `forceRedownload` and how cached versions are reused.
+
 ## 🔧 Complete Pipeline Example
 
 ```yaml
@@ -201,11 +260,11 @@ steps:
 
 ## 🌐 Platform Support
 
-| Platform | Status |
-|----------|--------|
-| Windows (x64) | ✅ Supported |
-| Linux (x64) | ✅ Supported |
-| macOS (x64) | ✅ Supported |
+| Platform | DACPAC deployments (SqlPackage) | SQL scripts (sqlcmd) |
+|----------|---------------------------------|----------------------|
+| Windows | ✅ Supported | ✅ Supported (x64, arm64) |
+| Linux | ✅ Supported | ✅ Supported (x64, arm64) |
+| macOS | ✅ Supported | ❌ Not supported |
 
 ## 🛠️ Common SqlPackage Properties
 
@@ -222,7 +281,7 @@ Use in `additionalArguments` field:
 
 ### SqlPackage could not be downloaded
 
-The publisher downloads SqlPackage itself. Check that the agent can reach GitHub and that `sqlPackageVersionSpec` matches a release, e.g.:
+The publisher downloads SqlPackage itself. Check that the agent can reach GitHub and, with `versionType: specific`, that `sqlPackageVersionSpec` matches a release, e.g.:
 
 ```yaml
 - task: SqlPackagePublisher@2  # Then deploy

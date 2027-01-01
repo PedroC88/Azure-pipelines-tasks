@@ -10,11 +10,9 @@ steps:
   inputs:
     taskNameSelector: SqlTask
     sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
-    serverName: '$(DatabaseServer)'
-    databaseName: '$(DatabaseName)'
-    authenticationType: 'sqlServerAuthentication'
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
+    authenticationType: 'windowsAuthentication'
     sqlAdditionalArguments: '-t 300'
 ```
 
@@ -31,15 +29,15 @@ steps:
         CREATE TABLE dbo.SeedStatus (Id int NOT NULL);
       END
       GO
-    serverName: '$(DatabaseServer)'
-    databaseName: '$(DatabaseName)'
+    serverName: '$(sqlServer)'
+    databaseName: '$(sqlDatabase)'
     authenticationType: 'sqlServerAuthentication'
-    sqlUsername: '$(SqlUser)'
-    sqlPassword: '$(SqlPassword)'
+    sqlUsername: '$(sqlUser)'
+    sqlPassword: '$(sqlPassword)'
     inlineAdditionalArguments: '-t 300'
 ```
 
-SQL script modes download `sqlcmd` automatically (version set by `sqlCmdVersionSpec`, default `latest`). The script-specific argument inputs use sqlcmd options; the existing `additionalArguments` input remains for SqlPackage DACPAC deployments.
+SQL script modes download `sqlcmd` automatically (newest release by default, or the version set by `sqlCmdVersionSpec` when `versionType` is `specific`). The script-specific argument inputs use sqlcmd options; the existing `additionalArguments` input remains for SqlPackage DACPAC deployments.
 
 ### Deploy with Windows Authentication
 ```yaml
@@ -81,6 +79,16 @@ steps:
 ```
 
 ### Deploy with Azure AD Authentication (Integrated)
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    targetMethod: 'server'
+    serverName: 'myserver.database.windows.net'
+    databaseName: 'MyDatabase'
+    authenticationType: 'azureActiveDirectory'
+```
 
 ### Deploy with Connection String
 ```yaml
@@ -96,7 +104,8 @@ steps:
 
 ## Common Scenarios
 
-### Install SqlPackage First
+### Pin the SqlPackage version
+The task downloads the SqlPackage version you ask for, so no installer step is needed. `latest` is the default.
 ```yaml
 steps:
 - task: SqlPackagePublisher@2
@@ -108,6 +117,80 @@ steps:
     authenticationType: 'sqlServerAuthentication'
     sqlUsername: '$(DatabaseUser)'
     sqlPassword: '$(DatabasePassword)'
+    versionType: specific
+    sqlPackageVersionSpec: '170.2.70.1'   # exact build; '170' or '170.2' pick the newest matching build
+```
+
+How the version is chosen:
+
+| Version | Every run |
+|---|---|
+| `latest` (default) | Asks GitHub for the newest release and downloads it only when that version is not installed yet. |
+| `specific`, complete version (`170.2.70.1`) | Uses the installed copy with no network call, or downloads that exact version if it is missing. |
+| `specific`, partial version (`170`, `170.2`), `checkForNewerMatch` on (default) | Asks GitHub for the newest release that starts with the version and downloads it only when it is newer than what is installed. |
+| `specific`, partial version, `checkForNewerMatch` off | Uses the highest installed match with no network call, or downloads the newest match when none is installed. An older match can stay in use. |
+
+`forceRedownload` replaces the installed copy in every case.
+
+### Pin the sqlcmd version for SQL scripts
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    taskNameSelector: SqlTask
+    sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
+    serverName: '$(DatabaseServer)'
+    databaseName: '$(DatabaseName)'
+    authenticationType: 'sqlServerAuthentication'
+    sqlUsername: '$(SqlUser)'
+    sqlPassword: '$(SqlPassword)'
+    versionType: specific
+    sqlCmdVersionSpec: '1.8.0'   # or '1.8' or '1' for the newest matching release
+```
+
+### Keep tools in a persistent folder (self-hosted agents)
+By default tools live in the agent tool cache. Set `installDirectory` to keep them in a folder you control instead. It works exactly like the tool cache: each build gets its own subfolder, `<installDirectory>/SqlPackage/<version>` or `<installDirectory>/SqlCmd/<version>`, so different versions never collide, and that folder is added to PATH for the job.
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    serverName: 'myserver'
+    databaseName: 'MyDatabase'
+    authenticationType: 'windowsAuthentication'
+    versionType: specific
+    sqlPackageVersionSpec: '170.2.70.1'
+    installDirectory: 'D:\agent-tools'
+```
+
+### Track the newest release of a major version
+With a partial version, the newest matching release is used and downloaded once, for example `170` moves from `170.2.70.1` to `170.2.70.2` when that is published, but never to a `171`.
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    serverName: 'myserver'
+    databaseName: 'MyDatabase'
+    authenticationType: 'windowsAuthentication'
+    versionType: specific
+    sqlPackageVersionSpec: '170'
+    # checkForNewerMatch: true is the default; set it to false to keep whatever 170.x is installed
+```
+
+### Repair a damaged install
+`forceRedownload` always resolves the version online and replaces the installed copy, for example after a corrupted download. It works with `latest` and with specific versions, and defaults to false.
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    serverName: 'myserver'
+    databaseName: 'MyDatabase'
+    authenticationType: 'windowsAuthentication'
+    versionType: specific
+    sqlPackageVersionSpec: '170.2.70.1'
+    forceRedownload: true
 ```
 
 ### Deploy with Publish Profile
@@ -327,6 +410,7 @@ steps:
 ```
 
 ### macOS Agent
+DACPAC deployments work on macOS agents. SQL script modes (sqlcmd) are not supported on macOS.
 ```yaml
 pool:
   vmImage: 'macOS-latest'
@@ -365,7 +449,7 @@ steps:
 ### Environment-Specific Variables
 ```yaml
 variables:
-- ${{ if eq(variables['Build.SourceBranchName'], 'develop') }}:
+- ${{ if ne(variables['Build.SourceBranchName'], 'main') }}:
   - group: DatabaseCredentials-Dev
 - ${{ if eq(variables['Build.SourceBranchName'], 'main') }}:
   - group: DatabaseCredentials-Prod

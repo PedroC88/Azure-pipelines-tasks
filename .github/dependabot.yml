@@ -10,6 +10,13 @@ updates:
       interval: "monthly"
     patterns:
       - "*"
+    ignore:
+      # ts-jest and typescript-eslint do not support TypeScript 6.1+ / 7 yet; revisit when they do
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
+      # Keep @types/node on the major of the Node handler the task ships (Node24)
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
     multi-ecosystem-group: all-dependencies
 
   - package-ecosystem: "github-actions"

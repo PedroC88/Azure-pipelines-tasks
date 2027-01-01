@@ -2,38 +2,45 @@
 
 ## Overview
 
-SqlPackage Publisher is an Azure DevOps task that deploys DACPAC files to SQL Server databases using SqlPackage. It provides a flexible deployment interface with support for multiple authentication methods, connection modes, and deployment options.
+SqlPackage Publisher is an Azure DevOps task that deploys DACPAC files to SQL Server databases using SqlPackage, or runs SQL script files and inline SQL using sqlcmd. It provisions the tool it needs itself, so agents do not need SqlPackage or sqlcmd preinstalled. It provides a flexible deployment interface with support for multiple authentication methods, connection modes, and deployment options.
 
 ## Components
 
 ### 1. Task Definition (`task.json`)
 - Defines inputs, outputs, and execution handlers
-- Supports Node 20 runtime
-- Version: 0.0.1
+- Supports the Node 20 (`Node20_1`) and Node 24 (`Node24`) execution handlers
+- Input groups: the main inputs plus an Advanced group (tool versions, check-latest, install directory)
 - Input groups for organized UI experience
 
 ### 2. Main Implementation (`index.ts`)
 Core workflow:
-- **Input Validation** - Validates DACPAC file and required parameters
+- **Input Validation** - Validates the DACPAC file (or SQL script) and required parameters
 - **Tool Provisioning** - Downloads (or reuses from the tool cache / install directory) the required tool, SqlPackage or sqlcmd, and adds it to PATH
 - **Connection String Builder** - Constructs connection string based on authentication method
 - **Argument Builder** - Assembles SqlPackage command arguments
-- **Execution** - Runs SqlPackage with proper error handling
+- **Execution** - Runs SqlPackage (DACPAC mode) or sqlcmd (script modes) with proper error handling
 - **run()** - Main task entry point
 
-### 3. Build System
+### 3. Tool Provisioning (`toolStore.ts`, `sqlPackageInstaller.ts`, `sqlCmdInstaller.ts`, `installUtils.ts`)
+One flow serves both tools and both locations. The store is `<root>/<Tool>/<version>/`, where the root is the agent tool cache, or `installDirectory` when it is set; the version folder is added to PATH either way.
+- `latest` (the `versionType` default): always asks GitHub for the newest release (SqlPackage falls back to a built-in default version if GitHub cannot be reached), and downloads it only when that version is not in the store
+- A specific version with `checkForNewerMatch` on (default): always asks GitHub for the newest release that matches the version and downloads it only when it is not in the store yet, so an older installed match never keeps an outdated version in use. A full version (`170.2.70.1`) cannot have a newer match, so an installed copy is used without a check
+- A specific version with `checkForNewerMatch` off: an installed match is used with no network call (a partial version uses the highest installed match); otherwise the newest matching release is downloaded
+- `forceRedownload`: always resolves online and replaces the installed copy
+- Installs are copied into a private `<version>.installing-*` folder and moved into place with one rename, so concurrent jobs never see a partial install
+- The full version, including the SqlPackage build number (`170.2.70.1`), names the folder, so a different build is never mistaken for an installed one
+- Set `SqlPackageRoot` / `SqlCmdRoot`
+
+### 4. Build System
 - **prepare-minimal.ps1** - Creates minimal node_modules for packaging
 - **restore-modules.ps1** - Restores full node_modules after packaging
-- **clean-rebuild.ps1** - Complete clean build process
 
 ## Data Flow
 
 ```
 User Inputs
     ↓
-Validate DACPAC File Exists
-    ↓
-Check SqlPackage Availability
+Validate DACPAC File Exists (script modes: resolve the script file or inline SQL)
     ↓
 Determine Connection Method
     ├─→ Server Details → Build Connection String
@@ -49,7 +56,9 @@ Build SqlPackage Arguments
     ├─→ Profile (optional)
     └─→ Additional Arguments (optional)
     ↓
-Execute SqlPackage
+Provision SqlPackage (or sqlcmd in script modes): tool cache / install directory / download
+    ↓
+Execute SqlPackage (or sqlcmd)
     ↓
 [Success] → Set Result Succeeded
 [Failure] → Set Result Failed
@@ -69,7 +78,7 @@ Supports four authentication methods:
 - **Connection String** - Provide complete connection string directly
 
 ### Self-provisioned Tools
-The task provisions what it needs: SqlPackage for DACPAC deployments, sqlcmd for script deployments. Tools are stored in the agent tool cache, or in `<installDirectory>/SqlPackage/<version>` and `<installDirectory>/SqlCmd/<version>` when `installDirectory` is set. Each build gets its own folder, so a different build is never mistaken for one that is already installed. A separate installer task is no longer needed.
+The task provisions what it needs: SqlPackage for DACPAC deployments, sqlcmd for script deployments. Tools are stored in `<root>/SqlPackage/<version>` and `<root>/SqlCmd/<version>`, where the root is the agent tool cache or, when `installDirectory` is set, that folder. Each build gets its own folder, so a different build is never mistaken for one that is already installed. A separate installer task is no longer needed.
 
 ### Profile Support
 Optional publish profile (`.publish.xml`) for advanced deployment configurations without cluttering task inputs.
@@ -100,15 +109,16 @@ Agents need outbound access to GitHub (release metadata and downloads) unless th
 
 ## Dependencies
 
-- `azure-pipelines-task-lib` (v5.2.4) - Task framework
-- `fs` (Node.js built-in) - File system operations
+- `azure-pipelines-task-lib` - Task framework
+- `azure-pipelines-tool-lib` - Tool cache, download and extraction helpers
+- Node.js built-ins (`fs`, `path`, `os`, `https`) - File system and token requests
 
 ## Error Handling
 
 Comprehensive validation and error messages:
 - **Missing DACPAC** - Clear error with file path
 - **DACPAC not found** - File existence check before deployment
-- **SqlPackage not available** - Explicit check with helpful message
+- **Tool could not be provisioned** - Clear error when no release matches the version spec, a download or extraction fails, or the executable is missing from the package
 - **Missing credentials** - Validation for SQL authentication
 - **Empty connection string** - Validation for connection string mode
 - **Missing server/database** - Validation for server mode
@@ -149,7 +159,6 @@ Server={serverName};Database={databaseName};Authentication=Active Directory Inte
 ## Extensibility
 
 The modular design allows for future enhancements:
-- Additional authentication methods (Managed Identity, Service Principal)
 - Pre/post deployment scripts
 - Drift detection
 - Rollback support

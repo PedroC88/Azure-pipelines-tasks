@@ -3,6 +3,7 @@ import * as tr from 'azure-pipelines-tool-lib/tool';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
+import { provisionTool, ToolDefinition } from './toolStore';
 
 const toolName = 'SqlCmd';
 const releasesUrl = 'https://api.github.com/repos/microsoft/go-sqlcmd/releases?per_page=100';
@@ -125,92 +126,35 @@ async function resolveRelease(versionSpec: string): Promise<{ version: string; a
     return match;
 }
 
-async function acquireSqlCmd(versionSpec: string, checkLatest: boolean): Promise<string> {
-    const arch = getArch();
+type ResolvedRelease = { version: string; asset: ReleaseAsset };
 
-    if (!checkLatest && /^\d+(?:\.\d+)*$/.test(versionSpec)) {
-        const cachedPath = tr.findLocalTool(toolName, versionSpec, arch);
-        if (cachedPath) {
-            console.log(`SqlCmd version ${versionSpec} is already cached at: ${cachedPath}`);
-            return cachedPath;
+const sqlCmdTool: ToolDefinition<ResolvedRelease> = {
+    name: toolName,
+    executableName: () => getExecutableName(getPlatform()),
+    isFullVersion: spec => /^\d+\.\d+\.\d+$/.test(spec),
+    matches: isVersionSpecMatch,
+    resolve: resolveRelease,
+    download: downloadSqlCmd,
+    prepare: staging => {
+        const platform = getPlatform();
+        if (platform !== 'win32') {
+            fs.chmodSync(path.join(staging, getExecutableName(platform)), 0o755);
         }
     }
-
-    const match = await resolveRelease(versionSpec);
-
-    const cachedPath = tr.findLocalTool(toolName, match.version, arch);
-    if (cachedPath) {
-        console.log(`SqlCmd version ${match.version} is already cached at: ${cachedPath}`);
-        return cachedPath;
-    }
-
-    const executablePath = await downloadSqlCmd(match);
-    const toolPath = await tr.cacheDir(path.dirname(executablePath), toolName, match.version, arch);
-    console.log(`SqlCmd version ${match.version} has been cached at: ${toolPath}`);
-    return toolPath;
-}
-
-function copyDirectory(src: string, dest: string): void {
-    fs.mkdirSync(dest, { recursive: true });
-    for (const entry of fs.readdirSync(src)) {
-        const srcPath = path.join(src, entry);
-        const destPath = path.join(dest, entry);
-        if (fs.statSync(srcPath).isDirectory()) {
-            copyDirectory(srcPath, destPath);
-        } else {
-            fs.copyFileSync(srcPath, destPath);
-        }
-    }
-}
-
-// Installs into <installDirectory>/<version>/ so each release has its own folder.
-async function acquireSqlCmdInDirectory(versionSpec: string, installDirectory: string): Promise<string> {
-    const platform = getPlatform();
-    const executableName = getExecutableName(platform);
-
-    // A fully specified release (x.y.z) can be checked without any network call.
-    let match: { version: string; asset: ReleaseAsset } | undefined;
-    let version: string;
-    if (/^\d+\.\d+\.\d+$/.test(versionSpec)) {
-        version = versionSpec;
-    } else {
-        match = await resolveRelease(versionSpec);
-        version = match.version;
-    }
-
-    const versionDirectory = path.join(installDirectory, version);
-    if (fs.existsSync(path.join(versionDirectory, executableName))) {
-        console.log(`SqlCmd ${version} found in: ${versionDirectory}`);
-        return versionDirectory;
-    }
-
-    if (!match) {
-        match = await resolveRelease(versionSpec);
-    }
-
-    const executablePath = await downloadSqlCmd(match);
-    copyDirectory(path.dirname(executablePath), versionDirectory);
-    if (platform !== 'win32') {
-        fs.chmodSync(path.join(versionDirectory, executableName), 0o755);
-    }
-    return versionDirectory;
-}
+};
 
 /**
- * Makes sqlcmd available on PATH. Uses the agent tool cache, or
- * <installDirectory>/SqlCmd/<version>/ when an install directory is given.
+ * Makes sqlcmd available on PATH, installed in <root>/SqlCmd/<version>/ where the root is the
+ * agent tool cache or, when given, the install directory. 'latest' always checks GitHub for
+ * the newest release. A specific version also checks GitHub for a newer matching release unless
+ * checkForNewer is off, in which case an installed match is used; forceRedownload replaces the
+ * installed copy.
  * Returns the folder that contains the sqlcmd executable.
  */
-export async function ensureSqlCmd(versionSpec: string, checkLatest: boolean, installDirectory?: string): Promise<string> {
+export async function ensureSqlCmd(versionSpec: string, forceRedownload: boolean, installDirectory?: string, checkForNewer = true): Promise<string> {
     const spec = (versionSpec || 'latest').trim() || 'latest';
 
-    let toolPath: string;
-    if (installDirectory) {
-        const root = path.resolve(installDirectory);
-        toolPath = await acquireSqlCmdInDirectory(spec, path.join(root, toolName));
-    } else {
-        toolPath = await acquireSqlCmd(spec, checkLatest);
-    }
+    const toolPath = await provisionTool(sqlCmdTool, spec, forceRedownload, installDirectory, checkForNewer);
 
     tr.prependPath(toolPath);
     tl.setVariable('SqlCmdRoot', toolPath);

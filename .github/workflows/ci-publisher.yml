@@ -3,20 +3,23 @@ name: CI - SqlPackage Publisher
 on:
   push:
     branches:
-      - develop
+      - main
     paths:
       - 'src/Services/Task.SqlPackage.Publisher/**'
       - '.github/workflows/ci-publisher.yml'
       - '.github/workflows/cd-publisher.yml'
+  # No path filter on pull requests: the "build" check is a required status check, and a
+  # required check that is skipped by a path filter leaves the PR waiting forever.
   pull_request:
-    paths:
-      - 'src/Services/Task.SqlPackage.Publisher/**'
-      - '.github/workflows/ci-publisher.yml'
-      - '.github/workflows/cd-publisher.yml'
   workflow_dispatch: # Allows manual trigger
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-publisher-${{ github.ref }}
+  # Never cancel a run on main, so the CD workflow that follows it is not starved.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -27,6 +30,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
+      with:
+        fetch-depth: 0   # the version check compares against the base branch
 
     - name: Setup Node.js
       uses: actions/setup-node@v7
@@ -35,9 +40,33 @@ jobs:
         cache: 'npm'
         cache-dependency-path: src/Services/Task.SqlPackage.Publisher/package-lock.json
 
+    - name: Test version scripts
+      shell: bash
+      run: node --test .github/scripts/bump-version.test.js
+
+    - name: Check version bump
+      # Dependabot pull requests are bumped automatically by the "Bump Version" workflow,
+      # which then starts this workflow again on the bump commit
+      if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+      shell: bash
+      env:
+        BASE_BRANCH: ${{ github.base_ref }}
+      run: |
+        changed=$(git diff --name-only "origin/$BASE_BRANCH...HEAD" -- \
+          src/Services/Task.SqlPackage.Publisher .github/workflows/ci-publisher.yml .github/workflows/cd-publisher.yml)
+        if [ -z "$changed" ]; then
+          echo "No changes that get published - a version bump is not required."
+          exit 0
+        fi
+        node .github/scripts/bump-version.js --dir src/Services/Task.SqlPackage.Publisher --base-ref "origin/$BASE_BRANCH" --check
+
     - name: Install dependencies
       working-directory: src/Services/Task.SqlPackage.Publisher
       run: npm ci
+
+    - name: Audit production dependencies
+      working-directory: src/Services/Task.SqlPackage.Publisher
+      run: npm audit --omit=dev --audit-level=high
 
     - name: Lint code
       working-directory: src/Services/Task.SqlPackage.Publisher
@@ -62,6 +91,40 @@ jobs:
     - name: Create VSIX package
       working-directory: src/Services/Task.SqlPackage.Publisher
       run: npm run package
+
+    - name: Verify VSIX contents and smoke test the packaged task
+      working-directory: src/Services/Task.SqlPackage.Publisher
+      shell: pwsh
+      run: |
+        $vsix = Get-ChildItem -Filter *.vsix | Select-Object -First 1
+        if (-not $vsix) { throw 'No .vsix was produced' }
+
+        # A .vsix is a zip archive; every file the task needs at runtime must be inside it
+        $work = Join-Path $env:RUNNER_TEMP 'vsix-check'
+        Copy-Item $vsix.FullName "$work.zip" -Force
+        Expand-Archive "$work.zip" -DestinationPath $work -Force
+        $taskDir = Join-Path $work 'SqlPackagePublisher'
+        $required = @('task.json', 'index.js', 'sqlPackageInstaller.js', 'sqlCmdInstaller.js', 'installUtils.js', 'toolStore.js', 'icon.png',
+                      'node_modules/azure-pipelines-task-lib', 'node_modules/azure-pipelines-tool-lib')
+        $missing = $required | Where-Object { -not (Test-Path (Join-Path $taskDir $_)) }
+        if ($missing) { throw "Packaged task is missing: $($missing -join ', ')" }
+
+        # Every execution handler must point at a file that exists, and the task version must match the extension
+        $task = Get-Content (Join-Path $taskDir 'task.json') -Raw | ConvertFrom-Json
+        foreach ($handler in $task.execution.PSObject.Properties) {
+          if (-not (Test-Path (Join-Path $taskDir $handler.Value.target))) { throw "Handler $($handler.Name) targets missing file $($handler.Value.target)" }
+        }
+        $manifest = Get-Content vss-extension.json -Raw | ConvertFrom-Json
+        $taskVersion = "$($task.version.Major).$($task.version.Minor).$($task.version.Patch)"
+        if ($taskVersion -ne $manifest.version) { throw "task.json version $taskVersion does not match vss-extension.json version $($manifest.version)" }
+
+        # Loading the packaged entry point proves all its runtime dependencies resolve from the minimal node_modules
+        $env:NODE_ENV = 'test'
+        Push-Location $taskDir
+        node -e "const t = require('./index.js'); if (typeof t.run !== 'function') { process.exit(1) }"
+        if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'Packaged index.js failed to load' }
+        Pop-Location
+        echo "Packaged task verified: $($vsix.Name)"
 
     - name: Restore modules (cleanup)
       working-directory: src/Services/Task.SqlPackage.Publisher

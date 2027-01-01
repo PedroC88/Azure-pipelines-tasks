@@ -10,7 +10,7 @@
   "icon": "icon.png",
   "version": {
     "Major": 2,
-    "Minor": 0,
+    "Minor": 1,
     "Patch": 0
   },
   "instanceNameFormat": "Deploy $(dacpacFile) to $(databaseName)",
@@ -180,32 +180,55 @@
       "visibleRule": "taskNameSelector = InlineSqlTask"
     },
     {
-      "name": "sqlPackageVersionSpec",
-      "type": "string",
-      "label": "SqlPackage Version Spec",
+      "name": "versionType",
+      "type": "pickList",
+      "label": "Version",
       "defaultValue": "latest",
       "required": false,
-      "helpMarkDown": "Version of SqlPackage to provision, e.g. 'latest', '170', '170.2' or an exact build such as '170.2.70.1'. Use the full four-part version to reuse an exact build without checking online.",
-      "visibleRule": "taskNameSelector = DacpacTask",
+      "options": {
+        "latest": "Latest",
+        "specific": "Specific version"
+      },
+      "helpMarkDown": "Which version of the tool to use. **Latest** (default): every run asks GitHub for the newest release and downloads it only when it is not installed yet. **Specific version**: use the version you enter below.",
+      "groupName": "advanced"
+    },
+    {
+      "name": "sqlPackageVersionSpec",
+      "type": "string",
+      "label": "SqlPackage Version",
+      "defaultValue": "",
+      "required": true,
+      "helpMarkDown": "SqlPackage version to use, for example '170', '170.2' or an exact build such as '170.2.70.1'. A partial version uses the newest release that starts with it.",
+      "visibleRule": "versionType = specific && taskNameSelector = DacpacTask",
       "groupName": "advanced"
     },
     {
       "name": "sqlCmdVersionSpec",
       "type": "string",
-      "label": "SqlCmd Version Spec",
-      "defaultValue": "latest",
-      "required": false,
-      "helpMarkDown": "Version of sqlcmd to provision, e.g. 'latest', '1.8' or an exact version such as '1.8.0'.",
-      "visibleRule": "taskNameSelector = SqlTask || taskNameSelector = InlineSqlTask",
+      "label": "SqlCmd Version",
+      "defaultValue": "",
+      "required": true,
+      "helpMarkDown": "sqlcmd version to use, for example '1', '1.8' or an exact version such as '1.8.0'. A partial version uses the newest release that starts with it.",
+      "visibleRule": "versionType = specific && taskNameSelector != DacpacTask",
       "groupName": "advanced"
     },
     {
-      "name": "checkLatest",
+      "name": "checkForNewerMatch",
       "type": "boolean",
-      "label": "Check for Latest Version",
+      "label": "Check for Newer Matching Version",
+      "defaultValue": "true",
+      "required": false,
+      "helpMarkDown": "On (default): every run asks GitHub for the newest release that matches the version above (for example 170 finds the newest 170.x). It is downloaded only when it is newer than what is installed, and nothing is downloaded when the installed version is already the newest match. Off: an installed version that matches is used without contacting GitHub, so an older matching version can stay in use. A complete version (for example 170.2.70.1) has no newer match, so an installed copy is always used without a check.",
+      "visibleRule": "versionType = specific",
+      "groupName": "advanced"
+    },
+    {
+      "name": "forceRedownload",
+      "type": "boolean",
+      "label": "Force Redownload",
       "defaultValue": "false",
       "required": false,
-      "helpMarkDown": "Check online for the latest release that satisfies the version spec instead of using a matching build from the tool cache.",
+      "helpMarkDown": "Download the tool again and replace the installed copy, even when the version is already installed. Use it to repair a damaged install. Works with Latest and with a specific version.",
       "groupName": "advanced"
     },
     {
@@ -214,7 +237,7 @@
       "label": "Install Directory",
       "defaultValue": "",
       "required": false,
-      "helpMarkDown": "Where to install the tool. Each build goes to its own folder: <Install Directory>/SqlPackage/<version> or <Install Directory>/SqlCmd/<version>. If not specified, the agent tools cache is used.",
+      "helpMarkDown": "Where tools are installed and looked up. Each version goes to its own folder: <Install Directory>/SqlPackage/<version> or <Install Directory>/SqlCmd/<version>. If not specified, the agent tool cache is used. Either way the version folder is added to PATH.",
       "groupName": "advanced"
     }
   ],

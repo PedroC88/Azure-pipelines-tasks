@@ -1,0 +1,48 @@
+name: Real install check
+
+# Unit tests mock every download. This job provisions SqlPackage and sqlcmd for real on each
+# OS, so upstream changes (release asset names, download URLs, archive layout) are caught
+# before users hit them. It is not a required check: it depends on external services.
+# A failed scheduled run emails the repository owner.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version spec to install (latest, 170, 170.2, 170.2.70.1 ...)'
+        default: 'latest'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: src/Services/Task.SqlPackage.Publisher
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Services/Task.SqlPackage.Publisher/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Provision and run the real tools
+        working-directory: .
+        env:
+          VERSION_SPEC: ${{ inputs.version || 'latest' }}
+        run: node .github/scripts/real-install-smoke.js src/Services/Task.SqlPackage.Publisher "$VERSION_SPEC"

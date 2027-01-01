@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "sqlpackage-publisher",
   "name": "SqlPackage Publisher",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publisher": "PedroC88",
   "public": true,
   "targets": [
@@ -10,7 +10,7 @@
       "id": "Microsoft.VisualStudio.Services"
     }
   ],
-  "description": "Deploy SQL Server dacpac files with SqlPackage or run SQL scripts with sqlcmd on Windows, Linux, and macOS agents.",
+  "description": "Deploy SQL Server DACPACs with SqlPackage or run SQL scripts with sqlcmd, without preinstalling anything on the agent. Each pipeline provisions the version it needs.",
   "categories": [
     "Azure Pipelines"
   ],
@@ -21,21 +21,61 @@
     "SqlPackage",
     "Database",
     "DACPAC",
-    "SQL Server"
+    "SQL Server",
+    "Azure SQL",
+    "sqlcmd",
+    "T-SQL",
+    "Database Deployment",
+    "Entra ID",
+    "Managed Identity"
   ],
   "content": {
     "details": {
       "path": "overview.md"
+    },
+    "license": {
+      "path": "license.md"
     }
+  },
+  "repository": {
+    "type": "git",
+    "uri": "https://github.com/PedroC88/Azure-pipelines-tasks"
   },
   "links": {
     "getstarted": {
       "uri": "https://github.com/PedroC88/Azure-pipelines-tasks"
     },
-    "support": {
+    "learn": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/tree/main/docs/Task.SqlPackage.Publisher"
+    },
+    "repository": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks"
+    },
+    "issues": {
       "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/issues"
+    },
+    "support": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/SUPPORT.md"
+    },
+    "license": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/LICENSE"
+    },
+    "privacypolicy": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/PRIVACY.md"
     }
   },
+  "badges": [
+    {
+      "href": "https://github.com/PedroC88/Azure-pipelines-tasks/actions/workflows/ci-publisher.yml",
+      "uri": "https://img.shields.io/github/actions/workflow/status/PedroC88/Azure-pipelines-tasks/ci-publisher.yml?branch=main&label=CI",
+      "description": "CI status of the main branch"
+    },
+    {
+      "href": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/LICENSE",
+      "uri": "https://img.shields.io/github/license/PedroC88/Azure-pipelines-tasks",
+      "description": "MIT license"
+    }
+  ],
   "branding": {
     "color": "rgb(0, 120, 212)",
     "theme": "light"
@@ -43,6 +83,17 @@
   "icons": {
     "default": "icon.png"
   },
+  "screenshots": [
+    {
+      "path": "images/sql-dacpac-deployment.png"
+    },
+    {
+      "path": "images/sql-file-deployment.png"
+    },
+    {
+      "path": "images/sql-script-deployment.png"
+    }
+  ],
   "files": [
     {
       "path": "SqlPackagePublisher"
@@ -52,7 +103,15 @@
       "addressable": true
     },
     {
+      "path": "license.md",
+      "addressable": true
+    },
+    {
       "path": "icon.png",
+      "addressable": true
+    },
+    {
+      "path": "images",
       "addressable": true
     }
   ],
