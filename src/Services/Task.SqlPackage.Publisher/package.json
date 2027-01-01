@@ -1,6 +1,6 @@
 {
   "name": "sqlpackage-publisher",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Azure Pipelines task to deploy SQL Server dacpac files using SqlPackage",
   "main": "index.js",
   "scripts": {
@@ -30,5 +30,12 @@
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
     "typescript": "~6.0"
+  },
+  "overrides": {
+    "@jest/reporters": { "glob": "^15.0.21" },
+    "jest-config": { "glob": "^15.0.21" },
+    "jest-runtime": { "glob": "^15.0.21" },
+    "test-exclude": { "glob": "^15.0.21", "minimatch": "^11.0.33" },
+    "glob": { "minimatch": "^11.0.33" }
   }
 }
