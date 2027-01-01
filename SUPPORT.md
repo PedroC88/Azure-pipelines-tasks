@@ -11,7 +11,7 @@
 - The extension is maintained on a best-effort basis by its author.
 - New issues and Marketplace questions are acknowledged within 5 business days.
 - Bug fixes are released as new versions of the extension; the latest major version (`@2`) is the supported one. Earlier major versions receive no fixes.
-- Security issues: do not open a public issue. Report them privately through the repository's "Report a vulnerability" option on the Security tab.
+- Security issues: do not open a public issue. Follow the [security policy](SECURITY.md) and report them privately through the "Report a vulnerability" option on the repository's Security tab.
 
 ## Compatibility
 
