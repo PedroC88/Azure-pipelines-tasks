@@ -16,12 +16,16 @@ import {
     getSqlResourceForServer,
     requestUrl
 } from '../index';
+import { ensureSqlPackage } from '../sqlPackageInstaller';
+import { ensureSqlCmd } from '../sqlCmdInstaller';
 
 // Mock modules
 jest.mock('azure-pipelines-task-lib/task');
 jest.mock('fs');
 jest.mock('https');
 jest.mock('http');
+jest.mock('../sqlPackageInstaller');
+jest.mock('../sqlCmdInstaller');
 
 describe('SqlPackage Publisher Tests', () => {
     let mockGetInput: jest.Mock;
@@ -64,6 +68,7 @@ describe('SqlPackage Publisher Tests', () => {
         mockExistsSync.mockReset().mockReturnValue(true);
         mockGetPathInput.mockReset().mockReturnValue('');
         mockGetInput.mockReset().mockReturnValue('');
+        (tl.getBoolInput as jest.Mock).mockReset().mockReturnValue(false);
         // run() reads taskNameSelector first; keeps ordered mockReturnValueOnce chains aligned
         mockGetInput.mockReturnValueOnce('DacpacTask');
         mockGetEndpointAuthorization.mockReset().mockReturnValue(undefined);
@@ -103,17 +108,36 @@ describe('SqlPackage Publisher Tests', () => {
             );
         });
 
-        it('should fail if SqlPackage is not available', async () => {
+        it('should fail if SqlPackage cannot be provisioned', async () => {
             mockGetPathInput.mockReturnValueOnce('/path/to/test.dacpac');
             mockGetInput.mockReturnValue('server');
-            mockExec.mockRejectedValueOnce(new Error('Command not found'));
+            (ensureSqlPackage as jest.Mock).mockRejectedValueOnce(new Error('No SqlPackage version matching \'999\' found'));
 
             await run();
 
             expect(mockSetResult).toHaveBeenCalledWith(
                 tl.TaskResult.Failed,
-                expect.stringContaining('SqlPackage not found in PATH')
+                expect.stringContaining('No SqlPackage version matching')
             );
+        });
+
+        it('should provision SqlPackage using the version, check-latest and install directory inputs', async () => {
+            mockGetPathInput.mockReturnValueOnce('/path/to/test.dacpac');
+            mockGetInput.mockReset().mockImplementation((name: string) => ({
+                taskNameSelector: 'DacpacTask',
+                targetMethod: 'server',
+                serverName: 'myserver',
+                databaseName: 'mydb',
+                authenticationType: 'windowsAuthentication',
+                sqlPackageVersionSpec: '170.2.70.1',
+                installDirectory: '/tools'
+            }[name] || ''));
+            (tl.getBoolInput as jest.Mock).mockReturnValue(true);
+
+            await run();
+
+            expect(ensureSqlPackage).toHaveBeenCalledWith('170.2.70.1', true, '/tools');
+            expect(ensureSqlCmd).not.toHaveBeenCalled();
         });
     });
 
@@ -1020,7 +1044,7 @@ describe('SqlPackage Publisher Tests', () => {
                 .mockReturnValueOnce('mydb')
                 .mockReturnValueOnce('windowsAuthentication');
 
-            mockExec.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+            mockExec.mockResolvedValueOnce(1);
 
             await run();
 
@@ -1297,8 +1321,8 @@ describe('SqlPackage Publisher Tests', () => {
 
             await run();
 
-            expect(mockExec).not.toHaveBeenCalledWith('sqlpackage', expect.anything());
-            expect(mockExec).toHaveBeenCalledWith('sqlcmd', ['--version']);
+            expect(ensureSqlPackage).not.toHaveBeenCalled();
+            expect(ensureSqlCmd).toHaveBeenCalledWith('latest', false, undefined);
             expect(tl.setResult).toHaveBeenCalledWith(tl.TaskResult.Succeeded, expect.any(String));
         });
 

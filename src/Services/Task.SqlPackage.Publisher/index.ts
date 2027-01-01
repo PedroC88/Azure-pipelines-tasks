@@ -5,6 +5,8 @@ import * as path from 'path';
 import * as https from 'https';
 import * as http from 'http';
 import { URL } from 'url';
+import { ensureSqlPackage } from './sqlPackageInstaller';
+import { ensureSqlCmd } from './sqlCmdInstaller';
 
 export function parseAdditionalArguments(input: string): string[] {
     const args: string[] = [];
@@ -643,11 +645,11 @@ export async function run() {
                 args.push('-i', inputFile);
                 args.push(...parseSqlCmdArguments(scriptArguments));
 
-                try {
-                    await tl.exec('sqlcmd', ['--version']);
-                } catch {
-                    throw new Error('SqlCmd not found in PATH. Please run the SqlCmd Installer task first.');
-                }
+                await ensureSqlCmd(
+                    tl.getInput('sqlCmdVersionSpec', false) || 'latest',
+                    tl.getBoolInput('checkLatest', false),
+                    tl.getInput('installDirectory', false) || undefined
+                );
 
                 console.log(taskNameSelector === 'SqlTask'
                     ? `Executing SQL script file: ${scriptPath}`
@@ -677,12 +679,6 @@ export async function run() {
 
         console.log(`Deploying DACPAC: ${dacpacFile}`);
 
-        // Check if SqlPackage is available
-        try {
-            await tl.exec('sqlpackage', ['/version']);
-        } catch {
-            throw new Error('SqlPackage not found in PATH. Please run the SqlPackage Installer task first.');
-        }
 
         // Build SqlPackage arguments
         const args: string[] = [];
@@ -767,6 +763,13 @@ export async function run() {
             const additionalArgs = parseAdditionalArguments(additionalArguments);
             args.push(...additionalArgs);
         }
+
+        // Provision SqlPackage (tool cache or install directory) and add it to PATH
+        await ensureSqlPackage(
+            tl.getInput('sqlPackageVersionSpec', false) || 'latest',
+            tl.getBoolInput('checkLatest', false),
+            tl.getInput('installDirectory', false) || undefined
+        );
 
         // Execute SqlPackage
         console.log('Executing SqlPackage deployment...');

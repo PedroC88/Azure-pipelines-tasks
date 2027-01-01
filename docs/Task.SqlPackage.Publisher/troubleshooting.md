@@ -24,20 +24,15 @@
    ```
 4. Ensure the file extension is `.dacpac`
 
-### "SqlPackage not found in PATH"
+### SqlPackage or sqlcmd could not be provisioned
 
-**Cause:** SqlPackage is not installed or not in the system PATH.
+**Cause:** The task downloads the tool itself. It fails if the agent cannot reach GitHub, or if `sqlPackageVersionSpec` / `sqlCmdVersionSpec` matches no release ("No SqlPackage version matching ... found").
 
 **Solution:**
-Add SqlPackage Installer task before the Publisher task:
+Check agent outbound access and the version spec, or pin an exact version. Use `installDirectory` to keep a persistent per-version copy on self-hosted agents:
 ```yaml
 steps:
-- task: SqlPackageInstaller@1
-  displayName: 'Install SqlPackage'
-  inputs:
-    versionSpec: 'latest'
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   displayName: 'Deploy Database'
 ```
 
@@ -48,7 +43,7 @@ steps:
 **Solution:**
 Provide both server and database names:
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     targetMethod: 'server'
     serverName: 'myserver.database.windows.net'
@@ -62,7 +57,7 @@ Provide both server and database names:
 **Solution:**
 Provide a valid connection string:
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     targetMethod: 'connectionString'
     connectionString: 'Server=myserver;Database=MyDB;User Id=sa;Password=$(SqlPassword)'
@@ -75,7 +70,7 @@ Provide a valid connection string:
 **Solution:**
 Provide username and password:
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     authenticationType: 'sqlServerAuthentication'
     sqlUsername: 'sqladmin'
@@ -89,7 +84,7 @@ Provide username and password:
 **Solution:**
 Specify an AzureRM service connection:
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: 'myserver.database.windows.net'
@@ -170,7 +165,7 @@ variables:
   System.Debug: true
 
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
 ```
 
 **What you'll see:**
@@ -183,7 +178,7 @@ steps:
 
 ### Verify SqlPackage Installation
 
-After SqlPackage Installer runs:
+After the Publisher has run (for example in a later step of the same job):
 ```yaml
 - script: |
     sqlpackage /version
@@ -239,9 +234,8 @@ Check DACPAC is valid before deployment:
 - Certificate-based authentication not supported
 
 ### Platform Support
-- Requires SqlPackage to be pre-installed or installed via SqlPackage Installer
-- No built-in SqlPackage download capability
-- Depends on PATH environment variable
+- SqlPackage and sqlcmd are downloaded automatically from GitHub releases (sqlcmd: Windows and Linux only)
+- Air-gapped agents need the tool pre-populated in the tool cache or `installDirectory`
 
 ### Connection String
 - TrustServerCertificate=True is automatically added
@@ -288,7 +282,7 @@ For multiple database deployments:
 ### Audit Trail
 Enable logging and auditing:
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     additionalArguments: |
       /p:CreateNewDatabase=false
@@ -322,7 +316,7 @@ Database deployment completed successfully
 **Failure indicators:**
 ```
 DACPAC file not found at path
-SqlPackage not found in PATH
+No SqlPackage version matching 'x' found
 Server name and database name are required
 Login failed for user
 SqlPackage exited with code 1
@@ -373,11 +367,7 @@ pool:
   vmImage: 'windows-latest'
 
 steps:
-- task: SqlPackageInstaller@1
-  inputs:
-    versionSpec: 'latest'
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/test.dacpac'
     serverName: 'testserver'

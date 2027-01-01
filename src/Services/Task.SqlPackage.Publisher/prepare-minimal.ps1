@@ -57,6 +57,8 @@ Copy-Item "node_modules_minimal" "SqlPackagePublisher\node_modules" -Recurse
 # Copy compiled task files
 Write-Host "Copying compiled task files to SqlPackagePublisher directory..."
 Copy-Item "index.js" "SqlPackagePublisher\" -Force
+Copy-Item "sqlPackageInstaller.js" "SqlPackagePublisher\" -Force
+Copy-Item "sqlCmdInstaller.js" "SqlPackagePublisher\" -Force
 Copy-Item "task.json" "SqlPackagePublisher\" -Force
 Copy-Item "icon.png" "SqlPackagePublisher\" -Force
 if (Test-Path "package.json") {

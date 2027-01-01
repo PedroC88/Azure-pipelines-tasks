@@ -5,6 +5,8 @@ module.exports = {
   testMatch: ['**/__tests__/**/*.test.ts'],
   collectCoverageFrom: [
     'index.ts',
+    'sqlPackageInstaller.ts',
+    'sqlCmdInstaller.ts',
     '!**/*.d.ts',
     '!**/node_modules/**',
   ],

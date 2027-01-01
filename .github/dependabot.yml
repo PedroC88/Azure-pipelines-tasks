@@ -1,10 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "npm"
-    directories:
-      - "/src/Services/Task.SqlPackage.Installer"
-      - "/src/Services/Task.SqlPackage.Publisher"
-      - "/src/Services/Task.SqlCmd.Installer"
+    directory: "/src/Services/Task.SqlPackage.Publisher"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3

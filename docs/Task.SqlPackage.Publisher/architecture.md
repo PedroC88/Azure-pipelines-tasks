@@ -15,7 +15,7 @@ SqlPackage Publisher is an Azure DevOps task that deploys DACPAC files to SQL Se
 ### 2. Main Implementation (`index.ts`)
 Core workflow:
 - **Input Validation** - Validates DACPAC file and required parameters
-- **SqlPackage Check** - Verifies SqlPackage is available in PATH
+- **Tool Provisioning** - Downloads (or reuses from the tool cache / install directory) the required tool, SqlPackage or sqlcmd, and adds it to PATH
 - **Connection String Builder** - Constructs connection string based on authentication method
 - **Argument Builder** - Assembles SqlPackage command arguments
 - **Execution** - Runs SqlPackage with proper error handling
@@ -68,8 +68,8 @@ Supports four authentication methods:
 - **Server Details** - Specify server, database, and authentication separately
 - **Connection String** - Provide complete connection string directly
 
-### SqlPackage Dependency
-Requires SqlPackage to be pre-installed or available in PATH. Works seamlessly with SqlPackage Installer task.
+### Self-provisioned Tools
+The task provisions what it needs: SqlPackage for DACPAC deployments, sqlcmd for script deployments. Tools are stored in the agent tool cache, or in `<installDirectory>/SqlPackage/<version>` and `<installDirectory>/SqlCmd/<version>` when `installDirectory` is set. Each build gets its own folder, so a different build is never mistaken for one that is already installed. A separate installer task is no longer needed.
 
 ### Profile Support
 Optional publish profile (`.publish.xml`) for advanced deployment configurations without cluttering task inputs.
@@ -90,13 +90,13 @@ Organized for clarity in Azure DevOps UI:
 
 ## Platform Support
 
-| Platform | Support | SqlPackage Requirement |
-|----------|---------|----------------------|
-| Windows | ✓ | Must be in PATH |
-| Linux | ✓ | Must be in PATH |
-| macOS | ✓ | Must be in PATH |
+| Platform | SqlPackage (DACPAC) | sqlcmd (scripts) |
+|----------|---------------------|------------------|
+| Windows | ✓ downloaded automatically | ✓ downloaded automatically |
+| Linux | ✓ downloaded automatically | ✓ downloaded automatically |
+| macOS | ✓ downloaded automatically | ✗ not supported by the sqlcmd provisioner |
 
-**Note:** Use SqlPackage Installer task to ensure SqlPackage is available on all platforms.
+Agents need outbound access to GitHub (release metadata and downloads) unless the tool is already in the tool cache or install directory.
 
 ## Dependencies
 
