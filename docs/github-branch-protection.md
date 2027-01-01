@@ -4,24 +4,22 @@ This document explains how to configure GitHub branch protection rules to ensure
 
 ## Overview
 
-Both the Installer and Publisher workflows now trigger on:
+The Publisher workflow triggers on:
 - **Push events** to the `develop` branch (for automatic publishing)
 - **Pull request events** (for PR validation)
 
 The workflows use path filtering, so they only trigger when relevant files change:
-- **Installer workflow** triggers when files in `src/Services/Task.SqlPackage.Installer/` change
 - **Publisher workflow** triggers when files in `src/Services/Task.SqlPackage.Publisher/` change
 
 ## Required Status Checks
 
 The workflows define the following status checks that should be required:
-- `CI - SqlPackage Installer / build` - for Installer changes
 - `CI - SqlPackage Publisher / build` - for Publisher changes
 
+The former `CI - SqlPackage Installer / build` and `CI - SqlCmd Installer / build` checks no longer exist; remove them from the required checks, or PRs will wait for checks that never run.
+
 **Important:** Due to path filtering, only the relevant status checks will be required for each PR:
-- A PR that modifies only Installer files will only require the Installer build check
 - A PR that modifies only Publisher files will only require the Publisher build check
-- A PR that modifies both will require both checks
 - A PR that modifies neither will require no checks
 
 ## Configuration Steps
@@ -42,7 +40,6 @@ The workflows define the following status checks that should be required:
 1. Check **Require status checks to pass before merging**
 2. Check **Require branches to be up to date before merging** (recommended)
 3. In the search box under "Status checks that are required", search for and add:
-   - `CI - SqlPackage Installer / build`
    - `CI - SqlPackage Publisher / build`
 
 ### 4. Additional Recommended Settings
@@ -58,20 +55,7 @@ Click **Create** or **Save changes** at the bottom of the page.
 
 ## How It Works
 
-### Scenario 1: PR with Installer Changes
-
-```
-PR: Feature branch → develop
-Files changed: src/Services/Task.SqlPackage.Installer/index.ts
-
-Status checks required:
-✅ CI - SqlPackage Installer / build
-
-Status checks NOT required (no changes to Publisher):
-⚪ CI - SqlPackage Publisher / build
-```
-
-### Scenario 2: PR with Publisher Changes
+### Scenario 1: PR with Publisher Changes
 
 ```
 PR: Feature branch → develop
@@ -79,32 +63,15 @@ Files changed: src/Services/Task.SqlPackage.Publisher/index.ts
 
 Status checks required:
 ✅ CI - SqlPackage Publisher / build
-
-Status checks NOT required (no changes to Installer):
-⚪ CI - SqlPackage Installer / build
 ```
 
-### Scenario 3: PR with Both Extensions Changed
-
-```
-PR: Feature branch → develop
-Files changed:
-  - src/Services/Task.SqlPackage.Installer/index.ts
-  - src/Services/Task.SqlPackage.Publisher/index.ts
-
-Status checks required:
-✅ CI - SqlPackage Installer / build
-✅ CI - SqlPackage Publisher / build
-```
-
-### Scenario 4: PR with No Extension Changes
+### Scenario 2: PR with No Extension Changes
 
 ```
 PR: Feature branch → develop
 Files changed: README.md
 
 Status checks NOT required:
-⚪ CI - SqlPackage Installer / build
 ⚪ CI - SqlPackage Publisher / build
 
 Result: PR can be merged without waiting for builds
@@ -115,7 +82,7 @@ Result: PR can be merged without waiting for builds
 ### Status Checks Not Appearing
 
 If the status checks don't appear in the search box:
-1. Create a test PR that triggers both workflows
+1. Create a test PR that triggers the workflow
 2. Wait for the workflows to run at least once
 3. The status check names should then be available in the branch protection settings
 
@@ -124,7 +91,6 @@ If the status checks don't appear in the search box:
 The status check name format is: `<workflow name> / <job name>`
 
 Current workflow names:
-- `CI - SqlPackage Installer`
 - `CI - SqlPackage Publisher`
 
 Job name: `build`
@@ -139,21 +105,6 @@ This indicates the path filtering is not working correctly. Verify:
 3. No typos in the path patterns
 
 ## Workflow Files Reference
-
-### Installer Workflow
-`.github/workflows/ci-installer.yml`
-```yaml
-on:
-  push:
-    branches: [develop]
-    paths:
-      - 'src/Services/Task.SqlPackage.Installer/**'
-      - '.github/workflows/ci-installer.yml'
-  pull_request:
-    paths:
-      - 'src/Services/Task.SqlPackage.Installer/**'
-      - '.github/workflows/ci-installer.yml'
-```
 
 ### Publisher Workflow
 `.github/workflows/ci-publisher.yml`
@@ -175,16 +126,16 @@ on:
 To test the configuration:
 
 1. Create a test branch: `git checkout -b test/pr-checks`
-2. Make a small change to one extension (e.g., update a comment in `src/Services/Task.SqlPackage.Installer/index.ts`)
+2. Make a small change to the extension (e.g., update a comment in `src/Services/Task.SqlPackage.Publisher/index.ts`)
 3. Commit and push: `git commit -am "test: PR checks" && git push -u origin test/pr-checks`
 4. Create a PR from this branch to `develop`
-5. Verify that only the Installer workflow runs
+5. Verify that only the Publisher workflow runs
 6. Verify that the PR shows the required status check
 7. Wait for the build to complete and verify the PR can be merged
 
 ## Additional Notes
 
-- The `publish` job in both workflows will **not** run on PRs (it only runs on pushes to develop when the version changes)
+- The `publish` job in the workflow will **not** run on PRs (it only runs on pushes to develop when the version changes)
 - Only the `build` job (which includes linting, tests, and coverage) runs on PRs
 - This ensures PRs are validated without publishing to the marketplace
 - After merging to `develop`, if the version has changed, the extension will be automatically published

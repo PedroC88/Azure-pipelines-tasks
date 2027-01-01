@@ -2,8 +2,9 @@
   "manifestVersion": 1,
   "id": "sqlpackage-publisher",
   "name": "SqlPackage Publisher",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "publisher": "PedroC88",
+  "public": true,
   "targets": [
     {
       "id": "Microsoft.VisualStudio.Services"

@@ -9,11 +9,7 @@ MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blo
 ## 🚀 Quick Start
 
 ```yaml
-- task: SqlPackageInstaller@1
-  inputs:
-    versionSpec: 'latest'
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(System.DefaultWorkingDirectory)/**/*.dacpac'
     serverName: '$(SqlServer)'
@@ -52,6 +48,10 @@ MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blo
 | `additionalArguments` | Extra SqlPackage arguments | ❌ | - |
 | `sqlAdditionalArguments` | Extra sqlcmd arguments for a script file | ❌ | - |
 | `inlineAdditionalArguments` | Extra sqlcmd arguments for inline SQL | ❌ | - |
+| `sqlPackageVersionSpec` | SqlPackage version to provision for DACPAC deployments (`latest`, `170`, `170.2`, `170.2.70.1`) | ❌ | latest |
+| `sqlCmdVersionSpec` | sqlcmd version to provision for script deployments (`latest`, `1.8`, `1.8.0`) | ❌ | latest |
+| `checkLatest` | Check online for the newest release matching the version spec instead of using the tool cache | ❌ | false |
+| `installDirectory` | Install into `<dir>/SqlPackage/<version>` or `<dir>/SqlCmd/<version>` instead of the tool cache | ❌ | tool cache |
 
 ## 📖 Usage Examples
 
@@ -60,11 +60,7 @@ MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blo
 Install sqlcmd with the companion task before selecting SQL script mode:
 
 ```yaml
-- task: SqlCmdInstaller@1
-  inputs:
-    versionSpec: latest
-
-- task: SqlPackagePublisher@1
+- task: SqlPackagePublisher@2
   inputs:
     taskNameSelector: SqlTask
     sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
@@ -79,11 +75,7 @@ Install sqlcmd with the companion task before selecting SQL script mode:
 ### Run Inline SQL
 
 ```yaml
-- task: SqlCmdInstaller@1
-  inputs:
-    versionSpec: latest
-
-- task: SqlPackagePublisher@1
+- task: SqlPackagePublisher@2
   inputs:
     taskNameSelector: InlineSqlTask
     sqlInline: |
@@ -102,7 +94,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 ### Entra Integrated Authentication (Azure Service Connection)
 
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.ArtifactStagingDirectory)/MyDatabase.dacpac'
     serverName: 'myserver.database.windows.net'
@@ -114,7 +106,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 ### Windows Authentication
 
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.ArtifactStagingDirectory)/MyDatabase.dacpac'
     serverName: 'localhost'
@@ -125,7 +117,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 ### SQL Server Authentication
 
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '**/*.dacpac'
     serverName: 'myserver.database.windows.net'
@@ -138,7 +130,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 ### With Publish Profile
 
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: 'MyDatabase.dacpac'
     serverName: '$(SqlServer)'
@@ -152,7 +144,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 ### With Additional Arguments
 
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: 'MyDatabase.dacpac'
     serverName: 'localhost'
@@ -167,7 +159,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 ### Using Connection String
 
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: 'MyDatabase.dacpac'
     targetMethod: 'connectionString'
@@ -187,11 +179,6 @@ variables:
   - group: sql-credentials
 
 steps:
-  - task: SqlPackageInstaller@1
-    displayName: 'Install SqlPackage'
-    inputs:
-      versionSpec: 'latest'
-
   - task: DownloadBuildArtifacts@0
     displayName: 'Download DACPAC'
     inputs:
@@ -200,7 +187,7 @@ steps:
       artifactName: 'dacpac'
       downloadPath: '$(System.ArtifactsDirectory)'
 
-  - task: SqlPackagePublisher@0
+  - task: SqlPackagePublisher@2
     displayName: 'Deploy Database'
     inputs:
       dacpacFile: '$(System.ArtifactsDirectory)/dacpac/*.dacpac'
@@ -233,13 +220,12 @@ Use in `additionalArguments` field:
 
 ## ❓ Troubleshooting
 
-### SqlPackage not found
+### SqlPackage could not be downloaded
 
-Ensure the SqlPackage Installer task runs before the publisher:
+The publisher downloads SqlPackage itself. Check that the agent can reach GitHub and that `sqlPackageVersionSpec` matches a release, e.g.:
 
 ```yaml
-- task: SqlPackageInstaller@1  # Must run first
-- task: SqlPackagePublisher@0  # Then deploy
+- task: SqlPackagePublisher@2  # Then deploy
 ```
 
 ### Authentication Failed

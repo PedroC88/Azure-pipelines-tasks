@@ -3,17 +3,24 @@
   "id": "f8a9c2d1-4e3b-4c5a-9d8f-2e1b3c4d5e6f",
   "name": "SqlPackagePublisher",
   "friendlyName": "SqlPackage Publisher",
-  "description": "Deploy SQL Server DACPAC files using SqlPackage or execute SQL script files and inline SQL using sqlcmd.",
+  "description": "Deploy SQL Server DACPAC files using SqlPackage or execute SQL script files and inline SQL using sqlcmd. The required tool is downloaded automatically.",
   "helpMarkDown": "[More information](https://docs.microsoft.com/en-us/sql/tools/sqlpackage)",
   "category": "Deploy",
   "author": "PedroC88",
   "icon": "icon.png",
   "version": {
-    "Major": 1,
-    "Minor": 6,
+    "Major": 2,
+    "Minor": 0,
     "Patch": 0
   },
   "instanceNameFormat": "Deploy $(dacpacFile) to $(databaseName)",
+  "groups": [
+    {
+      "name": "advanced",
+      "displayName": "Advanced",
+      "isExpanded": false
+    }
+  ],
   "inputs": [
     {
       "name": "taskNameSelector",
@@ -171,10 +178,51 @@
       "required": false,
       "helpMarkDown": "Additional sqlcmd command-line arguments, for example: -v Environment=Test or -t 300.",
       "visibleRule": "taskNameSelector = InlineSqlTask"
+    },
+    {
+      "name": "sqlPackageVersionSpec",
+      "type": "string",
+      "label": "SqlPackage Version Spec",
+      "defaultValue": "latest",
+      "required": false,
+      "helpMarkDown": "Version of SqlPackage to provision, e.g. 'latest', '170', '170.2' or an exact build such as '170.2.70.1'. Use the full four-part version to reuse an exact build without checking online.",
+      "visibleRule": "taskNameSelector = DacpacTask",
+      "groupName": "advanced"
+    },
+    {
+      "name": "sqlCmdVersionSpec",
+      "type": "string",
+      "label": "SqlCmd Version Spec",
+      "defaultValue": "latest",
+      "required": false,
+      "helpMarkDown": "Version of sqlcmd to provision, e.g. 'latest', '1.8' or an exact version such as '1.8.0'.",
+      "visibleRule": "taskNameSelector = SqlTask || taskNameSelector = InlineSqlTask",
+      "groupName": "advanced"
+    },
+    {
+      "name": "checkLatest",
+      "type": "boolean",
+      "label": "Check for Latest Version",
+      "defaultValue": "false",
+      "required": false,
+      "helpMarkDown": "Check online for the latest release that satisfies the version spec instead of using a matching build from the tool cache.",
+      "groupName": "advanced"
+    },
+    {
+      "name": "installDirectory",
+      "type": "string",
+      "label": "Install Directory",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "Where to install the tool. Each build goes to its own folder: <Install Directory>/SqlPackage/<version> or <Install Directory>/SqlCmd/<version>. If not specified, the agent tools cache is used.",
+      "groupName": "advanced"
     }
   ],
   "execution": {
     "Node20_1": {
+      "target": "index.js"
+    },
+    "Node24": {
       "target": "index.js"
     }
   }

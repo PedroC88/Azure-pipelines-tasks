@@ -1,5 +1,20 @@
 # Version History
 
+## v2.0.0
+**Breaking change:** the task now provisions its own tools.
+
+### Changes
+- DACPAC deployments download SqlPackage automatically; script deployments download sqlcmd automatically
+- New advanced inputs: `sqlPackageVersionSpec`, `sqlCmdVersionSpec`, `checkLatest`, `installDirectory` (carried over from the retired installer tasks)
+- The tool cache and install directory are keyed by the full version, including the SqlPackage build number (`170.2.70.1`), so a different build is never reused by mistake. `installDirectory` uses `<dir>/SqlPackage/<version>` and `<dir>/SqlCmd/<version>`
+- SqlPackage Installer and SqlCmd Installer tasks were removed; the Publisher no longer uses a SqlPackage or sqlcmd that is only present on PATH
+
+### Migration from 1.x
+- Remove `SqlPackageInstaller@1` and `SqlCmdInstaller@1` steps and change `SqlPackagePublisher@1` to `SqlPackagePublisher@2`
+- Move any `versionSpec` / `checkLatest` / `installDirectory` values to `sqlPackageVersionSpec` or `sqlCmdVersionSpec` / `checkLatest` / `installDirectory` on the Publisher
+- Anything that referenced `$(SqlPackageRoot)` or `$(SqlCmdRoot)` still works, those variables are still set by the Publisher
+- Agents need outbound access to GitHub, or the tool must already be in the tool cache / install directory
+
 ## v0.0.1 (Initial Release)
 **Date:** January 2026
 
@@ -160,11 +175,7 @@ Compatible with SqlPackage-supported versions:
 
 **After:**
 ```yaml
-- task: SqlPackageInstaller@1  # Required: Install SqlPackage first
-  inputs:
-    versionSpec: 'latest'
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     targetMethod: 'server'
@@ -196,9 +207,7 @@ Compatible with SqlPackage-supported versions:
 
 **After:**
 ```yaml
-- task: SqlPackageInstaller@1
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: 'Database.dacpac'
     serverName: '$(Server)'

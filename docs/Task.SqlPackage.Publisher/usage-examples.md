@@ -6,11 +6,7 @@
 
 ```yaml
 steps:
-- task: SqlCmdInstaller@1
-  inputs:
-    versionSpec: latest
-
-- task: SqlPackagePublisher@1
+- task: SqlPackagePublisher@2
   inputs:
     taskNameSelector: SqlTask
     sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
@@ -26,11 +22,7 @@ steps:
 
 ```yaml
 steps:
-- task: SqlCmdInstaller@1
-  inputs:
-    versionSpec: latest
-
-- task: SqlPackagePublisher@1
+- task: SqlPackagePublisher@2
   inputs:
     taskNameSelector: InlineSqlTask
     sqlInline: |
@@ -47,12 +39,12 @@ steps:
     inlineAdditionalArguments: '-t 300'
 ```
 
-SQL script modes require `sqlcmd` on PATH, for example via `SqlCmdInstaller@1`. The script-specific argument inputs use sqlcmd options; the existing `additionalArguments` input remains for SqlPackage DACPAC deployments.
+SQL script modes download `sqlcmd` automatically (version set by `sqlCmdVersionSpec`, default `latest`). The script-specific argument inputs use sqlcmd options; the existing `additionalArguments` input remains for SqlPackage DACPAC deployments.
 
 ### Deploy with Windows Authentication
 ```yaml
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     targetMethod: 'server'
@@ -64,7 +56,7 @@ steps:
 ### Deploy with SQL Authentication
 ```yaml
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     targetMethod: 'server'
@@ -78,7 +70,7 @@ steps:
 ### Deploy with Entra Integrated Authentication (Azure Service Connection)
 ```yaml
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     targetMethod: 'server'
@@ -93,7 +85,7 @@ steps:
 ### Deploy with Connection String
 ```yaml
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     targetMethod: 'connectionString'
@@ -107,12 +99,7 @@ steps:
 ### Install SqlPackage First
 ```yaml
 steps:
-- task: SqlPackageInstaller@1
-  displayName: 'Install SqlPackage'
-  inputs:
-    versionSpec: 'latest'
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   displayName: 'Deploy Database'
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
@@ -126,7 +113,7 @@ steps:
 ### Deploy with Publish Profile
 ```yaml
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: 'myserver'
@@ -138,7 +125,7 @@ steps:
 ### Deploy with Additional Arguments
 ```yaml
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: 'myserver'
@@ -167,18 +154,13 @@ variables:
   DatabaseName: 'MyDatabase'
 
 steps:
-- task: SqlPackageInstaller@1
-  displayName: 'Install SqlPackage'
-  inputs:
-    versionSpec: 'latest'
-
 - task: DotNetCoreCLI@2
   displayName: 'Build Database Project'
   inputs:
     command: 'build'
     projects: '**/Database.sqlproj'
 
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   displayName: 'Deploy Database'
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database/bin/Debug/Database.dacpac'
@@ -202,10 +184,6 @@ stages:
   jobs:
   - job: BuildDatabase
     steps:
-    - task: SqlPackageInstaller@1
-      inputs:
-        versionSpec: 'latest'
-
     - task: DotNetCoreCLI@2
       inputs:
         command: 'build'
@@ -226,11 +204,7 @@ stages:
       runOnce:
         deploy:
           steps:
-          - task: SqlPackageInstaller@1
-            inputs:
-              versionSpec: 'latest'
-
-          - task: SqlPackagePublisher@0
+          - task: SqlPackagePublisher@2
             inputs:
               dacpacFile: '$(Pipeline.Workspace)/database/Database.dacpac'
               serverName: '$(DevServer)'
@@ -249,11 +223,7 @@ stages:
       runOnce:
         deploy:
           steps:
-          - task: SqlPackageInstaller@1
-            inputs:
-              versionSpec: 'latest'
-
-          - task: SqlPackagePublisher@0
+          - task: SqlPackagePublisher@2
             inputs:
               dacpacFile: '$(Pipeline.Workspace)/database/Database.dacpac'
               serverName: '$(QAServer)'
@@ -272,11 +242,7 @@ stages:
       runOnce:
         deploy:
           steps:
-          - task: SqlPackageInstaller@1
-            inputs:
-              versionSpec: 'latest'
-
-          - task: SqlPackagePublisher@0
+          - task: SqlPackagePublisher@2
             inputs:
               dacpacFile: '$(Pipeline.Workspace)/database/Database.dacpac'
               serverName: '$(ProdServer)'
@@ -293,7 +259,7 @@ stages:
 
 ### Conditional Deployment
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
@@ -304,7 +270,7 @@ stages:
 
 ### Retry on Failure
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   retryCountOnTaskFailure: 3
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
@@ -317,7 +283,7 @@ stages:
 
 ### Continue on Error
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   continueOnError: true
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
@@ -336,9 +302,7 @@ pool:
   vmImage: 'windows-latest'
 
 steps:
-- task: SqlPackageInstaller@1
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: 'myserver'
@@ -352,9 +316,7 @@ pool:
   vmImage: 'ubuntu-latest'
 
 steps:
-- task: SqlPackageInstaller@1
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: 'myserver.database.windows.net'
@@ -370,9 +332,7 @@ pool:
   vmImage: 'macOS-latest'
 
 steps:
-- task: SqlPackageInstaller@1
-
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: 'myserver.database.windows.net'
@@ -392,7 +352,7 @@ variables:
 - group: DatabaseCredentials-Dev
 
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: '$(DB_Server)'
@@ -411,7 +371,7 @@ variables:
   - group: DatabaseCredentials-Prod
 
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
     serverName: '$(DB_Server)'
@@ -431,7 +391,7 @@ variables:
   DatabasePassword: $(SecretPassword)  # Mark as secret in pipeline
 
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     sqlPassword: '$(DatabasePassword)'
 ```
@@ -442,7 +402,7 @@ variables:
   System.Debug: true
 
 steps:
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
 ```
@@ -460,13 +420,13 @@ Store deployment settings in `.publish.xml` instead of pipeline YAML.
       /OutputPath:deploy-report.xml
   displayName: 'Generate Deploy Report'
 
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   displayName: 'Deploy Database'
 ```
 
 ### 5. Backup Before Production Deployments
 ```yaml
-- task: SqlPackagePublisher@0
+- task: SqlPackagePublisher@2
   inputs:
     additionalArguments: |
       /p:BackupDatabaseBeforeChanges=true
