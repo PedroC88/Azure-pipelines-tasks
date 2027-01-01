@@ -30,6 +30,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
+      with:
+        fetch-depth: 0   # the version check compares against the base branch
 
     - name: Setup Node.js
       uses: actions/setup-node@v7
@@ -37,6 +39,26 @@ jobs:
         node-version: '24'
         cache: 'npm'
         cache-dependency-path: src/Services/Task.SqlPackage.Publisher/package-lock.json
+
+    - name: Test version scripts
+      shell: bash
+      run: node --test .github/scripts/bump-version.test.js
+
+    - name: Check version bump
+      # Dependabot pull requests are bumped automatically by the "Bump Version" workflow,
+      # which then starts this workflow again on the bump commit
+      if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+      shell: bash
+      env:
+        BASE_BRANCH: ${{ github.base_ref }}
+      run: |
+        changed=$(git diff --name-only "origin/$BASE_BRANCH...HEAD" -- \
+          src/Services/Task.SqlPackage.Publisher .github/workflows/ci-publisher.yml .github/workflows/cd-publisher.yml)
+        if [ -z "$changed" ]; then
+          echo "No changes that get published - a version bump is not required."
+          exit 0
+        fi
+        node .github/scripts/bump-version.js --dir src/Services/Task.SqlPackage.Publisher --base-ref "origin/$BASE_BRANCH" --check
 
     - name: Install dependencies
       working-directory: src/Services/Task.SqlPackage.Publisher

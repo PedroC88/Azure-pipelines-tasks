@@ -7,7 +7,7 @@ npm install
 npm run package
 ```
 
-Alternatively you can use the clean-rebuild.ps1 script.
+To start from a clean state first, run `npm run clean` (removes build output, the minimal node_modules and `.vsix` files).
 
 This produces `PedroC88.sqlpackage-publisher-{version}.vsix`
 
@@ -29,7 +29,7 @@ Runs ESLint to check code quality and consistency.
 ```bash
 npm test
 ```
-Executes Jest test suite (22 comprehensive tests covering all functionality).
+Executes the Jest test suite (unit tests for the task, plus tests for tool provisioning).
 
 ### 4. Package (Automated)
 ```bash
@@ -89,15 +89,21 @@ Creates a minimal node_modules for the VSIX package:
 ## Version Management
 
 Update version in 3 files:
-1. `package.json` - `"version": "0.0.1"`
+1. `package.json` - `"version": "x.y.z"` (and the two version fields at the top of `package-lock.json`)
 2. `task.json` - Major/Minor/Patch object
-3. `vss-extension.json` - `"version": "0.0.1"`
+3. `vss-extension.json` - `"version": "x.y.z"`
 
-**Version Scheme:**
-- `0.x.x` - Pre-release/beta versions
-- `1.0.0` - First stable release
-- `1.x.x` - Minor updates and bug fixes
-- `2.0.0` - Breaking changes
+The three versions must match; the CI build fails when `task.json` and `vss-extension.json` disagree. The Marketplace rejects a version that is already published, so every publish needs a higher version than the one on `main`.
+
+**Who bumps the version:**
+- **Dependabot pull requests** are bumped automatically. The `Bump Version` workflow (`.github/workflows/bump-version.yml`) raises the patch version relative to `main` (`2.0.1` becomes `2.0.2`), updates all version files, adds a `## v2.0.2` entry to `version-history.md` that lists the updated dependencies, pushes the commit to the pull request branch and starts CI again on it.
+- **Pull requests from people** bump the version themselves (`node .github/scripts/bump-version.js --dir src/Services/Task.SqlPackage.Publisher --base-ref origin/main --history docs/Task.SqlPackage.Publisher/version-history.md --note "What changed"` does it for you). The CI step `Check version bump` fails when a pull request changes the extension without raising the version.
+- The script is idempotent: when the branch version is already higher than `main`, nothing changes.
+
+**Version Scheme (semantic versioning):**
+- Patch - Bug fixes and documentation
+- Minor - New backwards-compatible features
+- Major - Breaking changes (for example 2.0.0, which removed the separate installer tasks)
 
 ## Testing Locally
 
@@ -106,12 +112,14 @@ Update version in 3 files:
 npm test
 ```
 
-Runs 22 comprehensive tests covering:
+Runs the Jest suite, covering:
 - Input validation
 - All authentication methods
 - Connection string building
 - Publish profile handling
 - Additional arguments parsing
+- SQL script and inline SQL modes
+- Tool provisioning: version resolution, tool cache, install directory, downloads and extraction (mocked)
 - Error handling
 
 ### Manual Testing
@@ -142,10 +150,11 @@ After packaging, upload the `.vsix` file to Azure DevOps:
 The pipeline is split into two workflows:
 
 **CI** (`.github/workflows/ci-publisher.yml`)
-1. Triggers on changes to `src/Services/Task.SqlPackage.Publisher/**` (push to main, pull requests, manual)
-2. Runs lint, tests, and builds the VSIX package
-3. Always uploads the VSIX (plus its version) as a workflow artifact, including for pull requests
-4. Never publishes or creates releases
+1. Triggers on every pull request (no path filter, because the `build` check is a required status check), on pushes to main that change `src/Services/Task.SqlPackage.Publisher/**`, and manually
+2. Runs `npm audit` for production dependencies, lint and tests
+3. Builds the VSIX package and verifies it: every runtime file is inside the `.vsix`, each `task.json` handler points at a real file, the task and extension versions match, and the packaged `index.js` loads
+4. Always uploads the VSIX (plus its version) as a workflow artifact, including for pull requests
+5. Never publishes or creates releases
 
 **CD** (`.github/workflows/cd-publisher.yml`)
 1. Triggers when the CI workflow completes successfully on main; it never runs for pull request builds
@@ -176,22 +185,22 @@ CD can be started manually (from `main`) with the `run_id` of a successful, non 
 - Verify test file hasn't been modified incorrectly
 
 **Package script fails:**
-- Ensure tfx-cli is installed: `npm install -g tfx-cli`
+- The package script runs `npx tfx-cli`, so it needs network access the first time
 - Check vss-extension.json for syntax errors
-- Verify all required files exist (icon.png, overview.md)
+- Verify all required files exist (icon.png, overview.md, the images folder)
 
 **Icon missing in package:**
-- Ensure icon.svg has been converted to icon.png (128x128)
+- `icon.png` (128x128) is rendered from `icon.svg`; regenerate it after changing the SVG
 - Place icon.png in root of SqlPackage.Publisher directory
 - Verify task.json references correct icon path
 
 ## Development Workflow
 
-1. Make changes to `index.ts`
+1. Make changes to `index.ts` (or the installer modules)
 2. Run `npm run lint` to check code quality
 3. Run `npm test` to ensure tests pass
 4. Update version numbers (if needed)
 5. Run `npm run package` to create VSIX
 6. Test VSIX in Azure DevOps
-7. Commit and push to main branch
-8. GitHub Actions automatically builds and publishes
+7. Open a pull request to `main`: CI must pass before merging
+8. After merging, GitHub Actions builds and publishes

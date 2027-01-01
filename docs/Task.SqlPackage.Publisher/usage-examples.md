@@ -81,6 +81,16 @@ steps:
 ```
 
 ### Deploy with Azure AD Authentication (Integrated)
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    targetMethod: 'server'
+    serverName: 'myserver.database.windows.net'
+    databaseName: 'MyDatabase'
+    authenticationType: 'azureActiveDirectory'
+```
 
 ### Deploy with Connection String
 ```yaml
@@ -96,7 +106,8 @@ steps:
 
 ## Common Scenarios
 
-### Install SqlPackage First
+### Pin the SqlPackage version
+The task downloads the SqlPackage version you ask for, so no installer step is needed. `latest` is the default.
 ```yaml
 steps:
 - task: SqlPackagePublisher@2
@@ -108,6 +119,52 @@ steps:
     authenticationType: 'sqlServerAuthentication'
     sqlUsername: '$(DatabaseUser)'
     sqlPassword: '$(DatabasePassword)'
+    sqlPackageVersionSpec: '170.2.70.1'   # exact build; '170' or '170.2' pick the newest matching build
+```
+
+Use the full four-part version (`170.2.70.1`) for repeatable deployments: an exact build that is already on the agent is reused without contacting GitHub. With the tool cache, a partial spec such as `170` or `170.2` reuses the highest matching build already cached (unless `checkLatest` is on), while `170.2.70` and `latest` are resolved against the GitHub releases first. With `installDirectory`, every spec except a full four-part version is resolved online first.
+
+### Pin the sqlcmd version for SQL scripts
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    taskNameSelector: SqlTask
+    sqlFile: '$(Build.SourcesDirectory)/Database/seed.sql'
+    serverName: '$(DatabaseServer)'
+    databaseName: '$(DatabaseName)'
+    authenticationType: 'sqlServerAuthentication'
+    sqlUsername: '$(SqlUser)'
+    sqlPassword: '$(SqlPassword)'
+    sqlCmdVersionSpec: '1.8.0'   # or '1.8', '1', 'latest'
+```
+
+### Keep tools in a persistent folder (self-hosted agents)
+By default tools live in the agent tool cache. Set `installDirectory` to keep them in a folder you control. Each build gets its own subfolder, `<installDirectory>/SqlPackage/<version>` or `<installDirectory>/SqlCmd/<version>`, so different versions never collide.
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    serverName: 'myserver'
+    databaseName: 'MyDatabase'
+    authenticationType: 'windowsAuthentication'
+    sqlPackageVersionSpec: '170.2.70.1'
+    installDirectory: 'D:\agent-tools'
+```
+
+### Always check for the newest release
+`checkLatest` looks online for the newest release that matches the version spec instead of using a matching build from the tool cache.
+```yaml
+steps:
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.SourcesDirectory)/Database.dacpac'
+    serverName: 'myserver'
+    databaseName: 'MyDatabase'
+    authenticationType: 'windowsAuthentication'
+    sqlPackageVersionSpec: '170'
+    checkLatest: true
 ```
 
 ### Deploy with Publish Profile
@@ -327,6 +384,7 @@ steps:
 ```
 
 ### macOS Agent
+DACPAC deployments work on macOS agents. SQL script modes (sqlcmd) are not supported on macOS.
 ```yaml
 pool:
   vmImage: 'macOS-latest'
@@ -365,7 +423,7 @@ steps:
 ### Environment-Specific Variables
 ```yaml
 variables:
-- ${{ if eq(variables['Build.SourceBranchName'], 'main') }}:
+- ${{ if ne(variables['Build.SourceBranchName'], 'main') }}:
   - group: DatabaseCredentials-Dev
 - ${{ if eq(variables['Build.SourceBranchName'], 'main') }}:
   - group: DatabaseCredentials-Prod

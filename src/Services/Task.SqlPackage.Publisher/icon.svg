@@ -25,11 +25,13 @@
     <!-- Box -->
     <rect x="0" y="0" width="36" height="36" rx="4" fill="#D2B48C" stroke="#8B7355" stroke-width="2"/>
 
-    <!-- Download arrow -->
-    <path d="M 18 8 L 18 20" stroke="#8B7355" stroke-width="3" stroke-linecap="round"/>
-    <path d="M 12 16 L 18 22 L 24 16" fill="none" stroke="#8B7355" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Publish arrow (pointing right): the original arrow and base line rotated 90 degrees counter-clockwise around the box center -->
+    <g transform="rotate(-90 18 18)">
+      <path d="M 18 8 L 18 20" stroke="#8B7355" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 12 16 L 18 22 L 24 16" fill="none" stroke="#8B7355" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 
-    <!-- Base line -->
-    <path d="M 8 28 L 28 28" stroke="#8B7355" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Base line -->
+      <path d="M 8 28 L 28 28" stroke="#8B7355" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
   </g>
 </svg>

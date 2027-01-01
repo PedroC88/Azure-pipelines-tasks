@@ -1,8 +1,8 @@
 name: CD - SqlPackage Publisher
 
 # Creates the GitHub release from the VSIX built by the matching CI workflow, then publishes
-# that same VSIX to the Marketplace. Afterwards the minor version is bumped on main
-# so the next run publishes a new version.
+# that same VSIX to the Marketplace. The version is bumped before merging, in the pull request
+# (by the "Bump Version" workflow for Dependabot, by hand otherwise), so it is never bumped here.
 # It never runs for pull request builds.
 on:
   workflow_run:
@@ -139,30 +139,3 @@ jobs:
           Start-Sleep -Seconds 30
         }
         echo "::warning::Marketplace validation of SqlPackage Publisher is still pending after 30 minutes. It will become available once validation completes."
-
-  # Bumps the minor version on main so the next run does not republish this one.
-  # Commits made with GITHUB_TOKEN do not trigger other workflows, so this cannot loop.
-# Automatic version bump disabled temporarily (main ruleset requires PRs); bump versions manually.
-#   bump-version:
-#     runs-on: ubuntu-latest
-#     needs: publish
-#     steps:
-#     - name: Checkout main
-#       uses: actions/checkout@v4
-#       with:
-#         ref: main
-#
-#     - name: Bump minor version
-#       run: node .github/scripts/bump-version.js src/Services/Task.SqlPackage.Publisher "${{ needs.publish.outputs.version }}"
-#
-#     - name: Commit and push
-#       run: |
-#         if git diff --quiet; then
-#           echo "No version change to commit"
-#           exit 0
-#         fi
-#         git config user.name "github-actions[bot]"
-#         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-#         git commit -am "chore: bump publisher version after release v${{ needs.publish.outputs.version }} [skip ci]"
-#         git pull --rebase origin main
-#         git push origin HEAD:main

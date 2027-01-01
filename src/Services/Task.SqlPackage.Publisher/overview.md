@@ -37,7 +37,7 @@ Or the same thing in YAML:
 
 ## ✨ Features
 
-- **Cross-Platform** - Works on Windows, Linux, and macOS agents
+- **Cross-Platform** - DACPAC deployments run on Windows, Linux, and macOS agents; SQL scripts run on Windows and Linux agents
 - **Multiple Authentication** - Windows, SQL Server, Azure Active Directory, and Entra Integrated (Service Connections)
 - **Publish Profiles** - Support for XML publish profile files
 - **Connection Strings** - Direct connection string support
@@ -140,6 +140,17 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
     authenticationType: 'windowsAuthentication'
 ```
 
+### Azure Active Directory (Integrated)
+
+```yaml
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.ArtifactStagingDirectory)/MyDatabase.dacpac'
+    serverName: 'myserver.database.windows.net'
+    databaseName: 'MyDatabase'
+    authenticationType: 'azureActiveDirectory'
+```
+
 ### SQL Server Authentication
 
 ```yaml
@@ -192,6 +203,24 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
     connectionString: 'Server=myserver;Database=MyDatabase;User Id=sa;Password=$(Password);'
 ```
 
+### Choosing Tool Versions
+
+The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. Pin an exact version for repeatable deployments:
+
+```yaml
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.ArtifactStagingDirectory)/MyDatabase.dacpac'
+    serverName: '$(SqlServer)'
+    databaseName: '$(DatabaseName)'
+    authenticationType: 'windowsAuthentication'
+    sqlPackageVersionSpec: '170.2.70.1'   # SQL scripts use sqlCmdVersionSpec instead
+```
+
+On self-hosted agents, keep the tools in a folder you control. Each build gets its own subfolder (`<installDirectory>/SqlPackage/<version>`), so different versions never collide. Add it to the task inputs, for example `installDirectory: 'D:\agent-tools'`.
+
+See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `checkLatest` and how cached versions are reused.
+
 ## 🔧 Complete Pipeline Example
 
 ```yaml
@@ -227,11 +256,11 @@ steps:
 
 ## 🌐 Platform Support
 
-| Platform | Status |
-|----------|--------|
-| Windows (x64) | ✅ Supported |
-| Linux (x64) | ✅ Supported |
-| macOS (x64) | ✅ Supported |
+| Platform | DACPAC deployments (SqlPackage) | SQL scripts (sqlcmd) |
+|----------|---------------------------------|----------------------|
+| Windows | ✅ Supported | ✅ Supported (x64, arm64) |
+| Linux | ✅ Supported | ✅ Supported (x64, arm64) |
+| macOS | ✅ Supported | ❌ Not supported |
 
 ## 🛠️ Common SqlPackage Properties
 

@@ -52,7 +52,13 @@
       "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/issues"
     },
     "support": {
-      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/issues"
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/SUPPORT.md"
+    },
+    "license": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/LICENSE"
+    },
+    "privacypolicy": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/PRIVACY.md"
     }
   },
   "branding": {

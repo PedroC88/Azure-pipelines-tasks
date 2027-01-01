@@ -172,9 +172,7 @@ src/Services/**/*.d.ts.map
 !src/Services/**/jest.config.js
 
 # Task build directories
-src/Services/**/SqlPackageInstaller/
 src/Services/**/SqlPackagePublisher/
-src/Services/**/SqlCmdInstaller/
 
 # Node modules variants for packaging
 src/Services/**/node_modules_minimal/

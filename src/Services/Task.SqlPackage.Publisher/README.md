@@ -18,7 +18,7 @@ This task lets you deploy database projects (DACPACs) or run SQL scripts with sq
 - Execute SQL script files or inline SQL
 - Multiple authentication methods (Windows, SQL Server, Azure AD, Entra Integrated via Service Connections)
 - Support for publish profiles
-- Cross-platform (Windows, Linux, macOS)
+- Cross-platform: DACPAC deployments on Windows, Linux and macOS; SQL scripts (sqlcmd) on Windows and Linux
 - Custom SqlPackage arguments
 - Separate SqlPackage and sqlcmd argument inputs
 
@@ -118,6 +118,24 @@ SQL script modes run `sqlcmd` (the cross-platform go-sqlcmd executable), which t
     sqlUsername: '$(SqlUser)'
     sqlPassword: '$(SqlPassword)'
 ```
+
+### Choosing Tool Versions
+
+The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. Pin an exact version for repeatable deployments:
+
+```yaml
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(Build.ArtifactStagingDirectory)/MyDatabase.dacpac'
+    serverName: '$(SqlServer)'
+    databaseName: '$(DatabaseName)'
+    authenticationType: 'windowsAuthentication'
+    sqlPackageVersionSpec: '170.2.70.1'   # SQL scripts use sqlCmdVersionSpec instead
+```
+
+On self-hosted agents, keep the tools in a folder you control. Each build gets its own subfolder (`<installDirectory>/SqlPackage/<version>`), so different versions never collide. Add it to the task inputs, for example `installDirectory: 'D:\agent-tools'`.
+
+See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `checkLatest` and how cached versions are reused.
 
 ## Development
 

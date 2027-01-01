@@ -229,9 +229,8 @@ Check DACPAC is valid before deployment:
 ## Known Limitations
 
 ### Authentication Methods
-- Managed Identity not yet supported (planned)
-- Service Principal authentication not yet supported (planned)
-- Certificate-based authentication not supported
+- Managed Identity, Service Principal (client secret and workload identity federation) and access-token connections are supported through the Entra Integrated authentication type; raw access-token connections are not supported for script modes
+- Certificate-based authentication is not supported
 
 ### Platform Support
 - SqlPackage and sqlcmd are downloaded automatically from GitHub releases (sqlcmd: Windows and Linux only)
