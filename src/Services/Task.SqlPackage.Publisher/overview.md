@@ -1,6 +1,6 @@
 # SqlPackage Publisher for Azure Pipelines
 
-Deploy SQL Server DACPAC files using SqlPackage or run SQL scripts with sqlcmd. Cross-platform support for Windows, Linux, and macOS agents.
+Deploy SQL Server DACPACs with SqlPackage or run SQL scripts with sqlcmd, without preinstalling anything on the agent. Each pipeline provisions the version it needs. Cross-platform support for Windows, Linux, and macOS agents.
 
 ## 💡 Why this task?
 

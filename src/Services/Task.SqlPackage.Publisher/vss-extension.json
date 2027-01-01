@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "sqlpackage-publisher",
   "name": "SqlPackage Publisher",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "publisher": "PedroC88",
   "public": true,
   "targets": [
@@ -10,7 +10,7 @@
       "id": "Microsoft.VisualStudio.Services"
     }
   ],
-  "description": "Deploy SQL Server dacpac files with SqlPackage or run SQL scripts with sqlcmd on Windows, Linux, and macOS agents.",
+  "description": "Deploy SQL Server DACPACs with SqlPackage or run SQL scripts with sqlcmd, without preinstalling anything on the agent. Each pipeline provisions the version it needs.",
   "categories": [
     "Azure Pipelines"
   ],

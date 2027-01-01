@@ -1,5 +1,12 @@
 # Version History
 
+## v2.0.1
+**Date:** January 2027
+
+### Changes
+- Documentation: added the rationale for the task (provision SqlPackage or sqlcmd per pipeline without preinstalling software on shared agents) to the Marketplace overview, READMEs and extension description
+- No functional changes
+
 ## v2.0.0
 **Breaking change:** the task now provisions its own tools.
 
