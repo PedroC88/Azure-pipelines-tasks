@@ -29,7 +29,7 @@ To check the real downloads of SqlPackage and sqlcmd (network required), run `no
 2. Add or update tests for behaviour changes. Coverage is reported by CI.
 3. Update the docs that describe the behaviour (`README.md`, `overview.md`, `docs/`), and `task.json` if inputs change.
 4. **Version:** a change to the extension must raise its version, and CI fails otherwise. Either add the label `bump-version` to the pull request and the `Bump Version` workflow does it (patch bump plus a `version-history.md` entry), or run the bump script yourself, see [Version Management](docs/Task.SqlPackage.Publisher/build-process.md#version-management). Use a minor or major bump for new features or breaking changes.
-5. The required check is `CI - SqlPackage Publisher / build`. It runs on every pull request: version script tests, audit, lint, unit tests, build, package and a smoke test of the packaged task.
+5. The required check is `build` (shown on the pull request as `CI - SqlPackage Publisher / build`). It runs on every pull request: version script tests, audit, lint, unit tests, build, package and a smoke test of the packaged task.
 
 Merging to `main` publishes the extension to the Marketplace through the CD workflow.
 

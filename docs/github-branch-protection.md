@@ -13,7 +13,9 @@ Pull requests always run the workflow, with no path filter. The `build` check is
 ## Required Status Checks
 
 Require this check on `main`:
-- `CI - SqlPackage Publisher / build`
+- `build` (the job of the `CI - SqlPackage Publisher` workflow)
+
+GitHub matches required checks by the **job name**, which is just `build`. The pull request page shows it as `CI - SqlPackage Publisher / build`, but that long form is only a label: searching for it in the ruleset finds nothing. Search for `build` and pick the entry whose source is **GitHub Actions**. If the workflow has not run in the last 7 days the entry does not appear; run it again from the Actions tab (`workflow_dispatch`) or push to a pull request.
 
 The former `CI - SqlPackage Installer / build` and `CI - SqlCmd Installer / build` checks no longer exist; remove them from the required checks, or PRs will wait for checks that never run.
 
@@ -44,7 +46,7 @@ What the `build` check verifies on every PR:
 1. Check **Require status checks to pass before merging**
 2. Check **Require branches to be up to date before merging** (recommended)
 3. In the search box under "Status checks that are required", search for and add:
-   - `CI - SqlPackage Publisher / build`
+   - `build` (source: GitHub Actions)
 
 ### 4. Additional Recommended Settings
 
@@ -103,7 +105,7 @@ If you rename the workflows or job names, update the status check requirements a
 
 ### PR Stuck on "Expected - Waiting for status"
 
-The required check never started. Make sure `pull_request:` in `.github/workflows/ci-publisher.yml` has no `paths:` filter, and that the required check name matches exactly: `CI - SqlPackage Publisher / build`.
+The required check never started. Make sure `pull_request:` in `.github/workflows/ci-publisher.yml` has no `paths:` filter, and that the required check is named exactly `build` (the job name, not the `CI - SqlPackage Publisher / build` label shown on the pull request).
 
 ## Workflow Files Reference
 
