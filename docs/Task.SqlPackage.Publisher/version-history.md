@@ -1,5 +1,11 @@
 # Version History
 
+## v2.1.2
+**Date:** 2027-01-01
+
+### Changes
+- Marketplace gallery: the brand image is resized to fit the page box, and the three configuration screenshots are back at full size for the click-to-enlarge view
+
 ## v2.1.1
 **Date:** January 2027
 
