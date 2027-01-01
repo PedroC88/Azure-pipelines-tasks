@@ -134,7 +134,7 @@ The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has t
 
 On self-hosted agents, keep the tools in a folder you control. Each build gets its own subfolder (`<installDirectory>/SqlPackage/<version>`), so different versions never collide. Add it to the task inputs, for example `installDirectory: 'D:\agent-tools'`.
 
-See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `checkLatest` and how cached versions are reused.
+See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `forceRedownload` and how cached versions are reused.
 
 ## Development
 

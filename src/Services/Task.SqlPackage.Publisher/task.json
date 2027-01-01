@@ -10,8 +10,8 @@
   "icon": "icon.png",
   "version": {
     "Major": 2,
-    "Minor": 0,
-    "Patch": 1
+    "Minor": 1,
+    "Patch": 0
   },
   "instanceNameFormat": "Deploy $(dacpacFile) to $(databaseName)",
   "groups": [
@@ -200,12 +200,12 @@
       "groupName": "advanced"
     },
     {
-      "name": "checkLatest",
+      "name": "forceRedownload",
       "type": "boolean",
-      "label": "Check for Latest Version",
+      "label": "Force Redownload",
       "defaultValue": "false",
       "required": false,
-      "helpMarkDown": "Check online for the latest release that satisfies the version spec instead of using a matching build from the tool cache.",
+      "helpMarkDown": "Download the tool again and replace the installed copy, even when the version is already installed. Use it to repair a damaged install. By default an installed version is reused; 'latest' always checks GitHub for the newest release and only downloads it when it is not installed yet.",
       "groupName": "advanced"
     },
     {
@@ -214,7 +214,7 @@
       "label": "Install Directory",
       "defaultValue": "",
       "required": false,
-      "helpMarkDown": "Where to install the tool. Each build goes to its own folder: <Install Directory>/SqlPackage/<version> or <Install Directory>/SqlCmd/<version>. If not specified, the agent tools cache is used.",
+      "helpMarkDown": "Where tools are installed and looked up. Each version goes to its own folder: <Install Directory>/SqlPackage/<version> or <Install Directory>/SqlCmd/<version>. If not specified, the agent tool cache is used. Either way the version folder is added to PATH.",
       "groupName": "advanced"
     }
   ],

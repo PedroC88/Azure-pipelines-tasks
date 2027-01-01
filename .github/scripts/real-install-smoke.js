@@ -46,6 +46,11 @@ function run(dir, exe, args) {
         run(first, tool.exe, tool.args);
         const second = await tool.ensure(spec, false, installDir);
         if (first !== second) throw new Error(`Second run resolved a different folder: ${first} vs ${second}`);
+
+        console.log(`\n=== ${tool.name} with forceRedownload (replaces the installed copy) ===`);
+        const forced = await tool.ensure(spec, true, installDir);
+        if (forced !== first) throw new Error(`Force redownload resolved a different folder: ${forced} vs ${first}`);
+        run(forced, tool.exe, tool.args);
         const leftovers = fs.readdirSync(path.dirname(first)).filter(n => n.includes('.installing-'));
         if (leftovers.length) throw new Error(`Staging folders left behind: ${leftovers.join(', ')}`);
     }

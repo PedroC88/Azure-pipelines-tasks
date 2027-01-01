@@ -60,6 +60,7 @@ Copy-Item "index.js" "SqlPackagePublisher\" -Force
 Copy-Item "sqlPackageInstaller.js" "SqlPackagePublisher\" -Force
 Copy-Item "sqlCmdInstaller.js" "SqlPackagePublisher\" -Force
 Copy-Item "installUtils.js" "SqlPackagePublisher\" -Force
+Copy-Item "toolStore.js" "SqlPackagePublisher\" -Force
 Copy-Item "task.json" "SqlPackagePublisher\" -Force
 Copy-Item "icon.png" "SqlPackagePublisher\" -Force
 if (Test-Path "package.json") {

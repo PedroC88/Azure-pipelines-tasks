@@ -120,7 +120,7 @@ steps:
     sqlPackageVersionSpec: '170.2.70.1'   # exact build; '170' or '170.2' pick the newest matching build
 ```
 
-Use the full four-part version (`170.2.70.1`) for repeatable deployments: an exact build that is already on the agent is reused without contacting GitHub. With the tool cache, a partial spec such as `170` or `170.2` reuses the highest matching build already cached (unless `checkLatest` is on), while `170.2.70` and `latest` are resolved against the GitHub releases first. With `installDirectory`, every spec except a full four-part version is resolved online first.
+How the version is chosen: `latest` always asks GitHub for the newest release and downloads it only if that version is not installed yet. A specific version is taken from the agent when it is already there and downloaded otherwise: a full version (`170.2.70.1`) must be installed exactly, a partial one (`170` or `170.2`) uses the highest installed match, or the newest matching release when none is installed. Use the full four-part version for repeatable deployments, which also work without contacting GitHub once installed.
 
 ### Pin the sqlcmd version for SQL scripts
 ```yaml
@@ -138,7 +138,7 @@ steps:
 ```
 
 ### Keep tools in a persistent folder (self-hosted agents)
-By default tools live in the agent tool cache. Set `installDirectory` to keep them in a folder you control. Each build gets its own subfolder, `<installDirectory>/SqlPackage/<version>` or `<installDirectory>/SqlCmd/<version>`, so different versions never collide.
+By default tools live in the agent tool cache. Set `installDirectory` to keep them in a folder you control instead. It works exactly like the tool cache: each build gets its own subfolder, `<installDirectory>/SqlPackage/<version>` or `<installDirectory>/SqlCmd/<version>`, so different versions never collide, and that folder is added to PATH for the job.
 ```yaml
 steps:
 - task: SqlPackagePublisher@2
@@ -151,8 +151,8 @@ steps:
     installDirectory: 'D:\agent-tools'
 ```
 
-### Always check for the newest release
-`checkLatest` looks online for the newest release that matches the version spec instead of using a matching build from the tool cache.
+### Repair a damaged install
+`forceRedownload` always resolves the version online and replaces the installed copy, for example after a corrupted download. It works with `latest` and with specific versions, and defaults to false.
 ```yaml
 steps:
 - task: SqlPackagePublisher@2
@@ -161,8 +161,8 @@ steps:
     serverName: 'myserver'
     databaseName: 'MyDatabase'
     authenticationType: 'windowsAuthentication'
-    sqlPackageVersionSpec: '170'
-    checkLatest: true
+    sqlPackageVersionSpec: '170.2.70.1'
+    forceRedownload: true
 ```
 
 ### Deploy with Publish Profile

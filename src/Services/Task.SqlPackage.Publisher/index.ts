@@ -647,7 +647,7 @@ export async function run() {
 
                 await ensureSqlCmd(
                     tl.getInput('sqlCmdVersionSpec', false) || 'latest',
-                    tl.getBoolInput('checkLatest', false),
+                    tl.getBoolInput('forceRedownload', false),
                     tl.getInput('installDirectory', false) || undefined
                 );
 
@@ -767,7 +767,7 @@ export async function run() {
         // Provision SqlPackage (tool cache or install directory) and add it to PATH
         await ensureSqlPackage(
             tl.getInput('sqlPackageVersionSpec', false) || 'latest',
-            tl.getBoolInput('checkLatest', false),
+            tl.getBoolInput('forceRedownload', false),
             tl.getInput('installDirectory', false) || undefined
         );
 

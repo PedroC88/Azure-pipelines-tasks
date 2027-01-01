@@ -3,7 +3,7 @@ import * as tr from 'azure-pipelines-tool-lib/tool';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
-import { installDirectory as installIntoDirectory } from './installUtils';
+import { provisionTool, ToolDefinition } from './toolStore';
 
 const toolName = 'SqlPackage';
 
@@ -126,10 +126,6 @@ function getPlatform(): string {
     return os.platform();
 }
 
-function getArch(): string {
-    return os.arch();
-}
-
 export function findMatchingVersion(versions: SqlPackageVersion[], versionSpec: string): SqlPackageVersion | undefined {
     const isDebug = tl.getVariable('System.Debug') === 'true';
 
@@ -164,78 +160,6 @@ export function findMatchingVersion(versions: SqlPackageVersion[], versionSpec: 
     const matched = matches[0];
     if (isDebug) console.log(`Found matching version: ${matched.version}`);
     return matched;
-}
-
-// The tool cache requires semver folder names, so the 4th (build) segment of SqlPackage
-// versions (e.g. 170.2.70.1) is stored as a semver prerelease ("170.2.70-1"). Truncating it
-// would make different builds of the same 3-part version collide in the cache.
-export function toCacheVersion(version: string): string {
-    const parts = version.split('.');
-    if (parts.length >= 4) {
-        return `${parts[0]}.${parts[1]}.${parts[2]}-${parts[3]}`;
-    }
-    return parts.slice(0, 3).join('.');
-}
-
-function fromCacheVersion(cacheVersion: string): string {
-    return cacheVersion.replace('-', '.');
-}
-
-function listCachedVersions(): string[] {
-    const toolsDir = tl.getVariable('Agent.ToolsDirectory') || process.env['AGENT_TOOLSDIRECTORY'];
-    if (!toolsDir) {
-        return [];
-    }
-    const toolDir = path.join(toolsDir, toolName);
-    try {
-        return fs.readdirSync(toolDir).filter(name => /^\d+\.\d+\.\d+(-\d+)?$/.test(name));
-    } catch {
-        return [];
-    }
-}
-
-export function compareVersions(a: string, b: string): number {
-    const pa = a.split('.').map(Number);
-    const pb = b.split('.').map(Number);
-    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-        const diff = (pa[i] || 0) - (pb[i] || 0);
-        if (diff !== 0) return diff;
-    }
-    return 0;
-}
-
-function findCachedVersionMatchingSpec(versionSpec: string, arch: string): string {
-    const isDebug = tl.getVariable('System.Debug') === 'true';
-
-    if (versionSpec === 'latest') {
-        // For 'latest', only check for exact 'latest' in cache
-        return tr.findLocalTool(toolName, 'latest', arch);
-    }
-
-    const specParts = versionSpec.split('.');
-
-    // Fully specified spec (3 or 4 parts): look up that exact build only
-    if (specParts.length >= 3) {
-        const toolPath = tr.findLocalTool(toolName, toCacheVersion(versionSpec), arch);
-        if (toolPath && isDebug) console.log(`Found exact cache match: ${versionSpec}`);
-        return toolPath || '';
-    }
-
-    // Partial spec (major or major.minor): pick the highest cached version whose leading parts match.
-    const candidates = listCachedVersions()
-        .map(fromCacheVersion)
-        .filter(v => specParts.every((part, i) => v.split('.')[i] === part))
-        .sort((x, y) => compareVersions(y, x));
-
-    for (const candidate of candidates) {
-        const toolPath = tr.findLocalTool(toolName, toCacheVersion(candidate), arch);
-        if (toolPath) {
-            if (isDebug) console.log(`Found cached version matching spec: ${candidate}`);
-            return toolPath;
-        }
-    }
-
-    return '';
 }
 
 async function resolveVersion(versionSpec: string): Promise<SqlPackageVersion> {
@@ -300,93 +224,6 @@ async function downloadAndExtract(matchedVersion: SqlPackageVersion): Promise<st
         throw new Error('SqlPackage executable not found in extracted package');
     }
     return sqlPackagePath;
-}
-
-// Installs into <installDirectory>/<version>/ so each build has its own folder.
-async function acquireSqlPackageInDirectory(versionSpec: string, installDirectory: string): Promise<string> {
-    const platform = getPlatform();
-    const executableName = platform === 'win32' ? 'sqlpackage.exe' : 'sqlpackage';
-    const isDebug = tl.getVariable('System.Debug') === 'true';
-
-    // A fully specified build (e.g. 170.2.70.1) can be checked without any network call.
-    // Anything else (latest, 170, 170.2, 170.2.70) must be resolved to a concrete build first.
-    let matchedVersion: SqlPackageVersion | undefined;
-    let version: string;
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(versionSpec)) {
-        version = versionSpec;
-    } else {
-        matchedVersion = await resolveVersion(versionSpec);
-        version = matchedVersion.version;
-    }
-
-    const versionDirectory = path.join(installDirectory, version);
-    if (fs.existsSync(path.join(versionDirectory, executableName))) {
-        console.log(`SqlPackage ${version} found in: ${versionDirectory}`);
-        return versionDirectory;
-    }
-
-    if (!matchedVersion) {
-        matchedVersion = await resolveVersion(versionSpec);
-        if (matchedVersion.version !== version) {
-            throw new Error(`SqlPackage version '${version}' was not found among the available releases.`);
-        }
-    }
-
-    const sqlPackagePath = await downloadAndExtract(matchedVersion);
-    if (isDebug) console.log(`Copying files from ${path.dirname(sqlPackagePath)} to ${versionDirectory}`);
-    installIntoDirectory(path.dirname(sqlPackagePath), versionDirectory, executableName, staging => {
-        if (platform !== 'win32') {
-            fs.chmodSync(path.join(staging, executableName), '755');
-        }
-    });
-    return versionDirectory;
-}
-
-async function acquireSqlPackage(versionSpec: string, checkLatest: boolean): Promise<string> {
-    const arch = getArch();
-    const isDebug = tl.getVariable('System.Debug') === 'true';
-
-    if (!checkLatest) {
-        // Scenario 1: Check cache first for any matching version
-        const cachedPath = findCachedVersionMatchingSpec(versionSpec, arch);
-        if (cachedPath) {
-            console.log(`SqlPackage version matching '${versionSpec}' is already cached at: ${cachedPath}`);
-            return cachedPath;
-        }
-    }
-
-    const matchedVersion = await resolveVersion(versionSpec);
-    const resolvedVersion = matchedVersion.version;
-
-    // Scenario 2: If checkLatest=true, we've now resolved the latest version
-    // Check if this specific resolved version is cached
-    const resolvedSemver = toCacheVersion(resolvedVersion);
-    let toolPath = tr.findLocalTool(toolName, resolvedSemver, arch);
-
-    if (toolPath) {
-        console.log(`SqlPackage version ${resolvedVersion} is already cached at: ${toolPath}`);
-        return toolPath;
-    }
-
-    // Not in cache, need to download
-    const sqlPackagePath = await downloadAndExtract(matchedVersion);
-
-    // Cache the tool
-    const semverVersion = toCacheVersion(resolvedVersion);
-    if (isDebug) {
-        console.log(`Caching tool with version: ${resolvedVersion} (semver: ${semverVersion})`);
-        const sqlPackageDir = path.dirname(sqlPackagePath);
-        console.log(`SqlPackage executable path: ${sqlPackagePath}`);
-        console.log(`SqlPackage directory for caching: ${sqlPackageDir}`);
-        console.log(`Cache parameters: toolName=${toolName}, version=${semverVersion}, arch=${arch}`);
-    }
-    console.log(`Caching SqlPackage version ${resolvedVersion}...`);
-    const sqlPackageDir = path.dirname(sqlPackagePath);
-    toolPath = await tr.cacheDir(sqlPackageDir, toolName, semverVersion, arch);
-
-    console.log(`SqlPackage version ${resolvedVersion} has been cached and is ready at: ${toolPath}`);
-
-    return toolPath;
 }
 
 async function findSqlPackageExecutable(rootPath: string): Promise<string | null> {
@@ -472,22 +309,37 @@ async function searchDirectoryRecursively(dirPath: string, executableName: strin
     return null;
 }
 
+function isPartialMatch(version: string, versionSpec: string): boolean {
+    const versionParts = version.split('.');
+    return versionSpec.split('.').every((part, index) => versionParts[index] === part);
+}
+
+const sqlPackageTool: ToolDefinition<SqlPackageVersion> = {
+    name: toolName,
+    executableName: () => (getPlatform() === 'win32' ? 'sqlpackage.exe' : 'sqlpackage'),
+    isFullVersion: spec => /^\d+\.\d+\.\d+\.\d+$/.test(spec),
+    matches: isPartialMatch,
+    resolve: resolveVersion,
+    download: downloadAndExtract,
+    prepare: staging => {
+        if (getPlatform() !== 'win32') {
+            fs.chmodSync(path.join(staging, 'sqlpackage'), '755');
+        }
+    }
+};
+
 /**
- * Makes SqlPackage available on PATH. Uses the agent tool cache, or
- * <installDirectory>/SqlPackage/<version>/ when an install directory is given.
+ * Makes SqlPackage available on PATH, installed in <root>/SqlPackage/<version>/ where the root
+ * is the agent tool cache or, when given, the install directory. 'latest' always checks GitHub
+ * for the newest build; a specific version is taken from the root when it is there and
+ * downloaded otherwise; forceRedownload replaces the installed copy.
  * Returns the folder that contains the sqlpackage executable.
  */
-export async function ensureSqlPackage(versionSpec: string, checkLatest: boolean, installDirectory?: string): Promise<string> {
+export async function ensureSqlPackage(versionSpec: string, forceRedownload: boolean, installDirectory?: string): Promise<string> {
     const isDebug = tl.getVariable('System.Debug') === 'true';
     const spec = (versionSpec || 'latest').trim() || 'latest';
 
-    let toolPath: string;
-    if (installDirectory) {
-        const root = path.resolve(installDirectory);
-        toolPath = await acquireSqlPackageInDirectory(spec, path.join(root, toolName));
-    } else {
-        toolPath = await acquireSqlPackage(spec, checkLatest);
-    }
+    const toolPath = await provisionTool(sqlPackageTool, spec, forceRedownload, installDirectory);
 
     if (isDebug) console.log(`Adding ${toolPath} to PATH`);
     tr.prependPath(toolPath);

@@ -104,7 +104,7 @@ jobs:
         Copy-Item $vsix.FullName "$work.zip" -Force
         Expand-Archive "$work.zip" -DestinationPath $work -Force
         $taskDir = Join-Path $work 'SqlPackagePublisher'
-        $required = @('task.json', 'index.js', 'sqlPackageInstaller.js', 'sqlCmdInstaller.js', 'installUtils.js', 'icon.png',
+        $required = @('task.json', 'index.js', 'sqlPackageInstaller.js', 'sqlCmdInstaller.js', 'installUtils.js', 'toolStore.js', 'icon.png',
                       'node_modules/azure-pipelines-task-lib', 'node_modules/azure-pipelines-tool-lib')
         $missing = $required | Where-Object { -not (Test-Path (Join-Path $taskDir $_)) }
         if ($missing) { throw "Packaged task is missing: $($missing -join ', ')" }

@@ -1,24 +1,32 @@
 # Version History
 
-## v2.0.1
+## v2.1.0
 **Date:** January 2027
 
 ### Changes
-- Documentation: added the rationale for the task (provision SqlPackage or sqlcmd per pipeline without preinstalling software on shared agents) to the Marketplace overview, READMEs and extension description
-- No functional changes
+- **One flow for the tool cache and `installDirectory`.** Both are now the same store, `<root>/<Tool>/<version>/`, and the folder is added to PATH either way. `installDirectory` only changes the root, which is the agent tool cache by default
+- **`latest` always checks GitHub** for the newest release and downloads it only when that exact version is not installed yet. Older versions stay installed
+- **A specific version is used from the store when it is there,** with no network call: a full version (`170.2.70.1`, `1.8.0`) must be installed exactly, a partial one (`170`, `170.2`, `1`) uses the highest installed match. Otherwise the newest matching release is downloaded
+- **New input `forceRedownload`** (default false) replaces `checkLatest`: it always resolves online and replaces the installed copy, to repair a damaged install
+- Installs are staged in a private folder and moved into place in one step, so jobs that share an install directory never see a half-copied tool
+- Documentation: added the rationale for the task (provision SqlPackage or sqlcmd per pipeline without preinstalling software on shared agents) to the Marketplace overview, READMEs and extension description, screenshots and matching YAML examples
+
+### Upgrade notes
+- `checkLatest` was removed. A pipeline that still sets it keeps working, the input is ignored. Use `forceRedownload: true` to re-download, or just use `latest`, which now always checks
+- Tools that 2.0.x put in the agent tool cache (`<tools>/SqlPackage/170.2.70-1/x64`) are not reused; each version is downloaded once more into the new layout
 
 ## v2.0.0
 **Breaking change:** the task now provisions its own tools.
 
 ### Changes
 - DACPAC deployments download SqlPackage automatically; script deployments download sqlcmd automatically
-- New advanced inputs: `sqlPackageVersionSpec`, `sqlCmdVersionSpec`, `checkLatest`, `installDirectory` (carried over from the retired installer tasks)
+- New advanced inputs: `sqlPackageVersionSpec`, `sqlCmdVersionSpec`, `checkLatest` (replaced by `forceRedownload` in 2.1.0), `installDirectory` (carried over from the retired installer tasks)
 - The tool cache and install directory are keyed by the full version, including the SqlPackage build number (`170.2.70.1`), so a different build is never reused by mistake. `installDirectory` uses `<dir>/SqlPackage/<version>` and `<dir>/SqlCmd/<version>`
 - SqlPackage Installer and SqlCmd Installer tasks were removed; the Publisher no longer uses a SqlPackage or sqlcmd that is only present on PATH
 
 ### Migration from 1.x
 - Remove `SqlPackageInstaller@1` and `SqlCmdInstaller@1` steps and change `SqlPackagePublisher@1` to `SqlPackagePublisher@2`
-- Move any `versionSpec` / `checkLatest` / `installDirectory` values to `sqlPackageVersionSpec` or `sqlCmdVersionSpec` / `checkLatest` / `installDirectory` on the Publisher
+- Move any `versionSpec` / `installDirectory` values to `sqlPackageVersionSpec` or `sqlCmdVersionSpec` / `installDirectory` on the Publisher (`checkLatest` was replaced by `forceRedownload` in 2.1.0)
 - Anything that referenced `$(SqlPackageRoot)` or `$(SqlCmdRoot)` still works, those variables are still set by the Publisher
 - Agents need outbound access to GitHub, or the tool must already be in the tool cache / install directory
 

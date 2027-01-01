@@ -121,7 +121,7 @@ describe('SqlPackage Publisher Tests', () => {
             );
         });
 
-        it('should provision SqlPackage using the version, check-latest and install directory inputs', async () => {
+        it('should provision SqlPackage using the version, force-redownload and install directory inputs', async () => {
             mockGetPathInput.mockReturnValueOnce('/path/to/test.dacpac');
             mockGetInput.mockReset().mockImplementation((name: string) => ({
                 taskNameSelector: 'DacpacTask',

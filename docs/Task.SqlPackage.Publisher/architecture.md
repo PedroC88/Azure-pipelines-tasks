@@ -21,11 +21,14 @@ Core workflow:
 - **Execution** - Runs SqlPackage (DACPAC mode) or sqlcmd (script modes) with proper error handling
 - **run()** - Main task entry point
 
-### 3. Tool Provisioning (`sqlPackageInstaller.ts`, `sqlCmdInstaller.ts`)
-- Resolve the requested version spec against the GitHub releases (SqlPackage falls back to a built-in default version if GitHub cannot be reached)
-- Reuse a matching build from the agent tool cache, or from `<installDirectory>/SqlPackage/<version>` and `<installDirectory>/SqlCmd/<version>`, otherwise download and extract it
-- The SqlPackage build number is part of the cache key (`170.2.70.1` is cached as `170.2.70-1`), so a different build is never mistaken for an installed one
-- Add the tool folder to PATH for the job and set `SqlPackageRoot` / `SqlCmdRoot`
+### 3. Tool Provisioning (`toolStore.ts`, `sqlPackageInstaller.ts`, `sqlCmdInstaller.ts`, `installUtils.ts`)
+One flow serves both tools and both locations. The store is `<root>/<Tool>/<version>/`, where the root is the agent tool cache, or `installDirectory` when it is set; the version folder is added to PATH either way.
+- `latest`: always asks GitHub for the newest release (SqlPackage falls back to a built-in default version if GitHub cannot be reached), and downloads it only when that version is not in the store
+- A specific version: used from the store when it is there, with no network call. A full version must be installed exactly; a partial one (`170`, `170.2`) uses the highest installed match. Otherwise the newest matching release is downloaded
+- `forceRedownload`: always resolves online and replaces the installed copy
+- Installs are copied into a private `<version>.installing-*` folder and moved into place with one rename, so concurrent jobs never see a partial install
+- The full version, including the SqlPackage build number (`170.2.70.1`), names the folder, so a different build is never mistaken for an installed one
+- Set `SqlPackageRoot` / `SqlCmdRoot`
 
 ### 4. Build System
 - **prepare-minimal.ps1** - Creates minimal node_modules for packaging
@@ -74,7 +77,7 @@ Supports four authentication methods:
 - **Connection String** - Provide complete connection string directly
 
 ### Self-provisioned Tools
-The task provisions what it needs: SqlPackage for DACPAC deployments, sqlcmd for script deployments. Tools are stored in the agent tool cache, or in `<installDirectory>/SqlPackage/<version>` and `<installDirectory>/SqlCmd/<version>` when `installDirectory` is set. Each build gets its own folder, so a different build is never mistaken for one that is already installed. A separate installer task is no longer needed.
+The task provisions what it needs: SqlPackage for DACPAC deployments, sqlcmd for script deployments. Tools are stored in `<root>/SqlPackage/<version>` and `<root>/SqlCmd/<version>`, where the root is the agent tool cache or, when `installDirectory` is set, that folder. Each build gets its own folder, so a different build is never mistaken for one that is already installed. A separate installer task is no longer needed.
 
 ### Profile Support
 Optional publish profile (`.publish.xml`) for advanced deployment configurations without cluttering task inputs.

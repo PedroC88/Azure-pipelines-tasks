@@ -65,8 +65,8 @@ Or the same thing in YAML:
 | `inlineAdditionalArguments` | Extra sqlcmd arguments for inline SQL | ❌ | - |
 | `sqlPackageVersionSpec` | SqlPackage version to provision for DACPAC deployments (`latest`, `170`, `170.2`, `170.2.70.1`) | ❌ | latest |
 | `sqlCmdVersionSpec` | sqlcmd version to provision for script deployments (`latest`, `1.8`, `1.8.0`) | ❌ | latest |
-| `checkLatest` | Check online for the newest release matching the version spec instead of using the tool cache | ❌ | false |
-| `installDirectory` | Install into `<dir>/SqlPackage/<version>` or `<dir>/SqlCmd/<version>` instead of the tool cache | ❌ | tool cache |
+| `forceRedownload` | Download the tool again and replace the installed copy (repairs a damaged install) | ❌ | false |
+| `installDirectory` | Keep tools in `<dir>/SqlPackage/<version>` or `<dir>/SqlCmd/<version>` instead of the agent tool cache | ❌ | tool cache |
 
 ## 📖 Usage Examples
 
@@ -204,7 +204,7 @@ Script modes execute through sqlcmd and accept sqlcmd-specific arguments. DACPAC
 
 ### Choosing Tool Versions
 
-The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. Pin an exact version for repeatable deployments:
+The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has to be preinstalled on the agent. `latest` (the default) always checks GitHub for the newest release and downloads it only when that version is not installed yet. A specific version is used from the agent when it is already there and downloaded otherwise. Pin an exact version for repeatable deployments:
 
 ```yaml
 - task: SqlPackagePublisher@2
@@ -218,7 +218,7 @@ The task downloads the SqlPackage (or sqlcmd) version it needs, so nothing has t
 
 On self-hosted agents, keep the tools in a folder you control. Each build gets its own subfolder (`<installDirectory>/SqlPackage/<version>`), so different versions never collide. Add it to the task inputs, for example `installDirectory: 'D:\agent-tools'`.
 
-See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `checkLatest` and how cached versions are reused.
+See the [usage examples](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/usage-examples.md) for version specs, `forceRedownload` and how cached versions are reused.
 
 ## 🔧 Complete Pipeline Example
 
