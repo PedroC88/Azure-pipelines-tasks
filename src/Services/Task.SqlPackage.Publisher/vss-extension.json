@@ -28,9 +28,22 @@
       "path": "overview.md"
     }
   },
+  "repository": {
+    "type": "git",
+    "uri": "https://github.com/PedroC88/Azure-pipelines-tasks"
+  },
   "links": {
     "getstarted": {
       "uri": "https://github.com/PedroC88/Azure-pipelines-tasks"
+    },
+    "learn": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/tree/main/docs/Task.SqlPackage.Publisher"
+    },
+    "repository": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks"
+    },
+    "issues": {
+      "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/issues"
     },
     "support": {
       "uri": "https://github.com/PedroC88/Azure-pipelines-tasks/issues"
