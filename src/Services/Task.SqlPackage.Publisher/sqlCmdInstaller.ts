@@ -3,6 +3,7 @@ import * as tr from 'azure-pipelines-tool-lib/tool';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
+import { installDirectory as installIntoDirectory } from './installUtils';
 
 const toolName = 'SqlCmd';
 const releasesUrl = 'https://api.github.com/repos/microsoft/go-sqlcmd/releases?per_page=100';
@@ -150,19 +151,6 @@ async function acquireSqlCmd(versionSpec: string, checkLatest: boolean): Promise
     return toolPath;
 }
 
-function copyDirectory(src: string, dest: string): void {
-    fs.mkdirSync(dest, { recursive: true });
-    for (const entry of fs.readdirSync(src)) {
-        const srcPath = path.join(src, entry);
-        const destPath = path.join(dest, entry);
-        if (fs.statSync(srcPath).isDirectory()) {
-            copyDirectory(srcPath, destPath);
-        } else {
-            fs.copyFileSync(srcPath, destPath);
-        }
-    }
-}
-
 // Installs into <installDirectory>/<version>/ so each release has its own folder.
 async function acquireSqlCmdInDirectory(versionSpec: string, installDirectory: string): Promise<string> {
     const platform = getPlatform();
@@ -189,10 +177,11 @@ async function acquireSqlCmdInDirectory(versionSpec: string, installDirectory: s
     }
 
     const executablePath = await downloadSqlCmd(match);
-    copyDirectory(path.dirname(executablePath), versionDirectory);
-    if (platform !== 'win32') {
-        fs.chmodSync(path.join(versionDirectory, executableName), 0o755);
-    }
+    installIntoDirectory(path.dirname(executablePath), versionDirectory, executableName, staging => {
+        if (platform !== 'win32') {
+            fs.chmodSync(path.join(staging, executableName), 0o755);
+        }
+    });
     return versionDirectory;
 }
 

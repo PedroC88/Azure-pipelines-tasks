@@ -17,6 +17,8 @@ const mockDownload = tr.downloadTool as jest.Mock;
 const mockFindLocal = tr.findLocalTool as jest.Mock;
 const mockCacheDir = tr.cacheDir as jest.Mock;
 const mockExists = fs.existsSync as jest.Mock;
+// Files are staged in <target>.installing-* and moved into place with one rename.
+const staged = (target: string, ...rest: string[]) => expect.stringMatching(new RegExp('^' + path.join(target + '.installing-').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '.*' + path.join('', ...rest).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
 // Normalised like path.dirname() output on every platform
 const EX = path.join('/ex');
 
@@ -141,8 +143,9 @@ describe('SqlPackage provisioning flows', () => {
         const result = await ensureSqlPackage('latest', false, '/tools');
 
         expect(result).toBe(target);
-        expect(fs.copyFileSync).toHaveBeenCalledWith(path.join(EX, 'sqlpackage.exe'), path.join(target, 'sqlpackage.exe'));
-        expect(fs.copyFileSync).toHaveBeenCalledWith(path.join(EX, 'lib', 'a.dll'), path.join(target, 'lib', 'a.dll'));
+        expect(fs.copyFileSync).toHaveBeenCalledWith(path.join(EX, 'sqlpackage.exe'), staged(target, 'sqlpackage.exe'));
+        expect(fs.copyFileSync).toHaveBeenCalledWith(path.join(EX, 'lib', 'a.dll'), staged(target, 'lib', 'a.dll'));
+        expect(fs.renameSync).toHaveBeenCalledWith(expect.stringContaining(target + '.installing-'), target);
         expect(tr.prependPath).toHaveBeenCalledWith(target);
     });
 
@@ -158,7 +161,7 @@ describe('SqlPackage provisioning flows', () => {
         const target = path.join(path.resolve('/tools'), 'SqlPackage', '170.2.70.1');
         await ensureSqlPackage('170.2.70.1', false, '/tools');
 
-        expect(fs.chmodSync).toHaveBeenCalledWith(path.join(target, 'sqlpackage'), '755');
+        expect(fs.chmodSync).toHaveBeenCalledWith(staged(target, 'sqlpackage'), '755');
     });
 });
 
@@ -229,8 +232,8 @@ describe('SqlCmd provisioning flows', () => {
 
         expect(result).toBe(target);
         expect(mockDownload).toHaveBeenLastCalledWith('https://dl/l.tar.bz2');
-        expect(fs.copyFileSync).toHaveBeenCalledWith(path.join(EX, 'sqlcmd'), path.join(target, 'sqlcmd'));
-        expect(fs.chmodSync).toHaveBeenCalledWith(path.join(target, 'sqlcmd'), 0o755);
+        expect(fs.copyFileSync).toHaveBeenCalledWith(path.join(EX, 'sqlcmd'), staged(target, 'sqlcmd'));
+        expect(fs.chmodSync).toHaveBeenCalledWith(staged(target, 'sqlcmd'), 0o755);
     });
 
     it('finds the executable in a nested folder of the archive', async () => {

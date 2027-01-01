@@ -122,6 +122,16 @@ Runs the Jest suite, covering:
 - Tool provisioning: version resolution, tool cache, install directory, downloads and extraction (mocked)
 - Error handling
 
+### Real Install Check
+
+Unit tests mock every download. The `Real install check` workflow (`.github/workflows/real-install-check.yml`) provisions SqlPackage and sqlcmd for real on Windows, Linux and macOS every Monday and runs them, through both the agent tool cache and `installDirectory`. It catches upstream changes (release asset names, download URLs, archive layout) before users do. It is not a required check; a failed scheduled run emails the repository owner. Run it on demand from the Actions tab (optionally with a version spec), or locally after `npm run build`:
+
+```bash
+node .github/scripts/real-install-smoke.js src/Services/Task.SqlPackage.Publisher latest
+```
+
+Installs into an `installDirectory` are staged in a private `<version>.installing-*` folder and moved into place with one rename, so jobs sharing a directory never run a half-copied install.
+
 ### Manual Testing
 
 After packaging, upload the `.vsix` file to Azure DevOps:

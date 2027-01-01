@@ -9,6 +9,7 @@ module.exports = {
     'index.ts',
     'sqlPackageInstaller.ts',
     'sqlCmdInstaller.ts',
+    'installUtils.ts',
     '!**/*.d.ts',
     '!**/node_modules/**',
   ],

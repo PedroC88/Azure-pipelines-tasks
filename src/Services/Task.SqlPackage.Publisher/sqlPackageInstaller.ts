@@ -3,6 +3,7 @@ import * as tr from 'azure-pipelines-tool-lib/tool';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
+import { installDirectory as installIntoDirectory } from './installUtils';
 
 const toolName = 'SqlPackage';
 
@@ -301,19 +302,6 @@ async function downloadAndExtract(matchedVersion: SqlPackageVersion): Promise<st
     return sqlPackagePath;
 }
 
-function copyDirectory(src: string, dest: string): void {
-    fs.mkdirSync(dest, { recursive: true });
-    for (const entry of fs.readdirSync(src)) {
-        const srcPath = path.join(src, entry);
-        const destPath = path.join(dest, entry);
-        if (fs.statSync(srcPath).isDirectory()) {
-            copyDirectory(srcPath, destPath);
-        } else {
-            fs.copyFileSync(srcPath, destPath);
-        }
-    }
-}
-
 // Installs into <installDirectory>/<version>/ so each build has its own folder.
 async function acquireSqlPackageInDirectory(versionSpec: string, installDirectory: string): Promise<string> {
     const platform = getPlatform();
@@ -346,10 +334,11 @@ async function acquireSqlPackageInDirectory(versionSpec: string, installDirector
 
     const sqlPackagePath = await downloadAndExtract(matchedVersion);
     if (isDebug) console.log(`Copying files from ${path.dirname(sqlPackagePath)} to ${versionDirectory}`);
-    copyDirectory(path.dirname(sqlPackagePath), versionDirectory);
-    if (platform !== 'win32') {
-        fs.chmodSync(path.join(versionDirectory, executableName), '755');
-    }
+    installIntoDirectory(path.dirname(sqlPackagePath), versionDirectory, executableName, staging => {
+        if (platform !== 'win32') {
+            fs.chmodSync(path.join(staging, executableName), '755');
+        }
+    });
     return versionDirectory;
 }
 
