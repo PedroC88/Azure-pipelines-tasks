@@ -1,0 +1,58 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please check the [troubleshooting guide](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/docs/Task.SqlPackage.Publisher/troubleshooting.md) first. **Remove secrets** (passwords, tokens, connection strings) from everything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Task version
+      description: The version shown in the pipeline log, for example 2.0.1
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options:
+        - Microsoft-hosted Windows
+        - Microsoft-hosted Linux
+        - Microsoft-hosted macOS
+        - Self-hosted Windows
+        - Self-hosted Linux
+        - Self-hosted macOS
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Deployment type
+      options:
+        - DACPAC (SqlPackage)
+        - SQL Script File (sqlcmd)
+        - Inline SQL (sqlcmd)
+    validations:
+      required: true
+  - type: textarea
+    id: yaml
+    attributes:
+      label: Task YAML
+      description: The task step, with secrets removed.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Run the pipeline with the variable `System.Debug` set to `true` and paste the task log.
+      render: text
