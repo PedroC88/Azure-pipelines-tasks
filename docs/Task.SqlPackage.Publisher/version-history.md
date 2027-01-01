@@ -1,5 +1,11 @@
 # Version History
 
+## v2.1.3
+**Date:** 2027-01-01
+
+### Changes
+- Fixed Entra Integrated authentication with Workload Identity Federation service connections in DACPAC mode: the task now requests an OIDC token for the connection from Azure DevOps and exchanges it with Microsoft Entra ID (previously it sent the pipeline access token, which Entra rejects)
+
 ## v2.1.2
 **Date:** 2027-01-01
 

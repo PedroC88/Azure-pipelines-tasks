@@ -267,6 +267,47 @@ export function requestUrl(
     });
 }
 
+/**
+ * Requests an OIDC token for a workload identity federation service connection from Azure DevOps.
+ * The token is exchanged with Microsoft Entra ID as a client assertion.
+ */
+export async function getOidcToken(serviceConnection: string): Promise<string> {
+    const requestUri = tl.getVariable('System.OidcRequestUri') || process.env['SYSTEM_OIDCREQUESTURI'];
+    if (!requestUri) {
+        throw new Error('System.OidcRequestUri is not available, so no token can be requested for the workload identity federation connection. Run the task on an agent that supports workload identity federation.');
+    }
+    const systemAccessToken = tl.getEndpointAuthorizationParameter('SystemVssConnection', 'AccessToken', true) ||
+        process.env['SYSTEM_ACCESSTOKEN'];
+    if (!systemAccessToken) {
+        throw new Error('Unable to read the pipeline access token required for workload identity federation.');
+    }
+    tl.setSecret(systemAccessToken);
+
+    const url = `${requestUri}${requestUri.includes('?') ? '&' : '?'}api-version=7.1&serviceConnectionId=${encodeURIComponent(serviceConnection)}`;
+    const response = await requestUrl(url, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${systemAccessToken}`,
+            'Content-Type': 'application/json',
+            'Content-Length': '0'
+        }
+    });
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw new Error(`Failed to get an OIDC token for service connection "${serviceConnection}" from Azure DevOps (HTTP ${response.statusCode}). Check that the connection uses workload identity federation.`);
+    }
+    let oidcToken: string | undefined;
+    try {
+        oidcToken = JSON.parse(response.data).oidcToken;
+    } catch {
+        // handled below
+    }
+    if (!oidcToken) {
+        throw new Error(`Azure DevOps did not return an OIDC token for service connection "${serviceConnection}".`);
+    }
+    tl.setSecret(oidcToken);
+    return oidcToken;
+}
+
 export async function getEntraAccessToken(serviceConnection: string, serverName?: string): Promise<string> {
     const endpointAuth = tl.getEndpointAuthorization(serviceConnection, true);
     const authScheme = tl.getEndpointAuthorizationScheme(serviceConnection, true) || endpointAuth?.scheme;
@@ -326,11 +367,10 @@ export async function getEntraAccessToken(serviceConnection: string, serverName?
     const servicePrincipalKey = tl.getEndpointAuthorizationParameter(serviceConnection, 'serviceprincipalkey', true) ||
         endpointAuth?.parameters?.['serviceprincipalkey'];
 
-    const federatedToken = tl.getEndpointAuthorizationParameter(serviceConnection, 'federatedToken', true) ||
+    let federatedToken = tl.getEndpointAuthorizationParameter(serviceConnection, 'federatedToken', true) ||
         tl.getEndpointAuthorizationParameter(serviceConnection, 'workloadIdentityFederationToken', true) ||
         endpointAuth?.parameters?.['federatedToken'] ||
-        endpointAuth?.parameters?.['workloadIdentityFederationToken'] ||
-        (authScheme === 'WorkloadIdentityFederation' ? process.env['AZURE_FEDERATED_TOKEN'] || process.env['SYSTEM_ACCESSTOKEN'] : undefined);
+        endpointAuth?.parameters?.['workloadIdentityFederationToken'];
 
     let authorityUrl = tl.getEndpointDataParameter(serviceConnection, 'environmentAuthorityUrl', true) ||
         tl.getEndpointDataParameter(serviceConnection, 'activeDirectoryAuthority', true) ||
@@ -342,6 +382,12 @@ export async function getEntraAccessToken(serviceConnection: string, serverName?
 
     if (!tenantId || !servicePrincipalId) {
         throw new Error(`Service connection "${serviceConnection}" is missing tenant ID or service principal ID.`);
+    }
+
+    // Azure DevOps does not store a token on a workload identity federation connection; the pipeline
+    // has to ask Azure DevOps to issue one for the connection
+    if (!federatedToken && authScheme === 'WorkloadIdentityFederation') {
+        federatedToken = await getOidcToken(serviceConnection);
     }
 
     const tokenEndpoint = `${authorityUrl}${tenantId}/oauth2/v2.0/token`;
