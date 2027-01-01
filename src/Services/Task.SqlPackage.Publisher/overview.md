@@ -294,6 +294,10 @@ For Azure SQL Database with SQL authentication, ensure:
 - Firewall rules allow the agent's IP address
 - Password is stored in a secret variable
 
+### AADSTS70021: No matching federated identity record found
+
+Microsoft Entra ID rejected the token that Azure DevOps issued for a Workload Identity Federation service connection, because the app registration (or managed identity) has no federated credential that matches it. In Azure, open the identity's **Federated credentials** and make sure its **issuer** and **subject** are exactly the ones shown on the service connection's edit page. The issuer is either `https://vstoken.dev.azure.com/<organization-id>` or `https://login.microsoftonline.com/<tenant-id>/v2.0`, depending on how the connection was created. Renaming the connection, project or organization changes the subject, so the credential has to be updated afterwards.
+
 ### Connection Timeout
 
 Add timeout parameter:

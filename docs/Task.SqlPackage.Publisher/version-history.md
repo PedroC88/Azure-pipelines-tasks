@@ -1,5 +1,11 @@
 # Version History
 
+## v2.1.4
+**Date:** 2027-01-01
+
+### Changes
+- Marketplace page: added troubleshooting for AADSTS70021 (no matching federated identity record) with Workload Identity Federation
+
 ## v2.1.3
 **Date:** 2027-01-01
 
