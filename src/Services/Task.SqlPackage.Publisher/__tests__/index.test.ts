@@ -454,46 +454,86 @@ describe('SqlPackage Publisher Tests', () => {
             spy.mockRestore();
         });
 
-        it('should acquire token using Workload Identity Federation falling back to process.env.SYSTEM_ACCESSTOKEN', async () => {
-            const originalEnv = process.env.SYSTEM_ACCESSTOKEN;
-            process.env.SYSTEM_ACCESSTOKEN = 'env-oidc-token';
+        describe('Workload Identity Federation OIDC exchange', () => {
+            const oidcUri = 'https://dev.azure.com/org/proj/_apis/distributedtask/hubs/build/plans/1/jobs/2/oidctoken';
+            type Call = { url: string; options: { method: string; headers: Record<string, string> }; body: string[] };
+            let calls: Call[];
 
-            const { spy, mockReq } = mockHttpResponse(200, JSON.stringify({
-                access_token: 'wif-env-token',
-                token_type: 'Bearer',
-                expires_in: 3599
-            }));
+            /** Answers the Azure DevOps OIDC request first and the Entra token request second. */
+            function mockOidcFlow(oidcStatus: number, oidcBody: string, tokenBody = JSON.stringify({ access_token: 'wif-exchanged-token' })) {
+                calls = [];
+                mockHttpsRequest.mockImplementation(((url: string, options: Call['options'], callback: (res: EventEmitter) => void) => {
+                    const call: Call = { url, options, body: [] };
+                    calls.push(call);
+                    const req = new EventEmitter() as EventEmitter & { write: jest.Mock; end: jest.Mock };
+                    req.write = jest.fn((chunk: string) => call.body.push(chunk));
+                    req.end = jest.fn(() => {
+                        const isOidc = url.startsWith(oidcUri);
+                        const res = new EventEmitter() as EventEmitter & { statusCode: number };
+                        res.statusCode = isOidc ? oidcStatus : 200;
+                        process.nextTick(() => {
+                            callback(res);
+                            res.emit('data', isOidc ? oidcBody : tokenBody);
+                            res.emit('end');
+                        });
+                    });
+                    return req;
+                }) as never);
+            }
 
-            mockGetPathInput.mockReturnValueOnce('/path/to/test.dacpac').mockReturnValueOnce(null);
-            mockGetInput
-                .mockReturnValueOnce('server')
-                .mockReturnValueOnce('')
-                .mockReturnValueOnce('myserver.database.windows.net')
-                .mockReturnValueOnce('mydb')
-                .mockReturnValueOnce('entraIntegrated')
-                .mockReturnValueOnce('MyWIFServiceConnection');
-
-            mockGetEndpointAuthorization.mockReturnValue({
-                scheme: 'WorkloadIdentityFederation',
-                parameters: {
-                    tenantid: 'tenant-guid',
-                    serviceprincipalid: 'client-guid'
-                }
+            beforeEach(() => {
+                mockGetEndpointAuthorization.mockReturnValue({
+                    scheme: 'WorkloadIdentityFederation',
+                    parameters: { tenantid: 'tenant-guid', serviceprincipalid: 'client-guid' }
+                });
+                (tl.getVariable as jest.Mock).mockImplementation((name: string) =>
+                    name === 'System.OidcRequestUri' ? oidcUri : undefined);
+                mockGetEndpointAuthorizationParameter.mockImplementation((id: string, name: string) =>
+                    id === 'SystemVssConnection' && name === 'AccessToken' ? 'build-token' : undefined);
             });
 
-            mockExec.mockResolvedValueOnce(0).mockResolvedValueOnce(0);
+            it('requests an OIDC token for the connection and exchanges it as the client assertion', async () => {
+                mockOidcFlow(200, JSON.stringify({ oidcToken: 'oidc-jwt' }));
 
-            await run();
+                await expect(getEntraAccessToken('conn-id', 'myserver.database.windows.net')).resolves.toBe('wif-exchanged-token');
 
-            expect(mockReq.write).toHaveBeenCalledWith(expect.stringContaining('client_assertion=env-oidc-token'));
-            expect(mockSetSecret).toHaveBeenCalledWith('wif-env-token');
+                expect(calls[0].url).toBe(`${oidcUri}?api-version=7.1&serviceConnectionId=conn-id`);
+                expect(calls[0].options.method).toBe('POST');
+                expect(calls[0].options.headers.Authorization).toBe('Bearer build-token');
+                expect(calls[1].body.join('')).toContain('client_assertion=oidc-jwt');
+                expect(calls[1].body.join('')).toContain('client_id=client-guid');
+                expect(mockSetSecret).toHaveBeenCalledWith('oidc-jwt');
+            });
 
-            if (originalEnv === undefined) {
+            it('fails clearly when the pipeline has no OIDC endpoint', async () => {
+                (tl.getVariable as jest.Mock).mockReturnValue(undefined);
+                delete process.env.SYSTEM_OIDCREQUESTURI;
+                await expect(getEntraAccessToken('conn-id')).rejects.toThrow('System.OidcRequestUri is not available');
+            });
+
+            it('fails clearly when the pipeline access token is unavailable', async () => {
+                mockGetEndpointAuthorizationParameter.mockReturnValue(undefined);
                 delete process.env.SYSTEM_ACCESSTOKEN;
-            } else {
-                process.env.SYSTEM_ACCESSTOKEN = originalEnv;
-            }
-            spy.mockRestore();
+                await expect(getEntraAccessToken('conn-id')).rejects.toThrow('pipeline access token');
+            });
+
+            it('reports an Azure DevOps error status', async () => {
+                mockOidcFlow(401, '{}');
+                await expect(getEntraAccessToken('conn-id')).rejects.toThrow('HTTP 401');
+            });
+
+            it('reports a response without an OIDC token', async () => {
+                mockOidcFlow(200, '{}');
+                await expect(getEntraAccessToken('conn-id')).rejects.toThrow('did not return an OIDC token');
+            });
+
+            it('does not treat the build token as a federated credential', async () => {
+                process.env.SYSTEM_ACCESSTOKEN = 'build-token-env';
+                mockOidcFlow(200, JSON.stringify({ oidcToken: 'oidc-jwt' }));
+                await getEntraAccessToken('conn-id');
+                expect(calls[1].body.join('')).not.toContain('build-token');
+                delete process.env.SYSTEM_ACCESSTOKEN;
+            });
         });
 
         it('should acquire token using Managed Service Identity', async () => {

@@ -99,7 +99,7 @@ Specify an AzureRM service connection:
 
 **Solutions:**
 1. Verify the Azure service connection is valid and not expired in Project Settings > Service Connections.
-2. For Workload Identity Federation, ensure the OIDC federation subject and issuer match the Azure DevOps organization and project.
+2. For Workload Identity Federation, ensure the OIDC federation subject and issuer match the Azure DevOps organization and project. The task asks Azure DevOps for an OIDC token for the connection, so the agent must expose `System.OidcRequestUri` and the pipeline access token (both are available on Microsoft-hosted and current self-hosted agents).
 3. Verify the Service Principal or Managed Identity has been created as an external user / role in Azure SQL Database:
    ```sql
    CREATE USER [your-service-principal-or-app-name] FROM EXTERNAL PROVIDER;

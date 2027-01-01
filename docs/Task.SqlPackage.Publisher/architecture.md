@@ -71,7 +71,7 @@ Supports four authentication methods:
 1. **Windows Authentication** - Integrated Security for domain accounts
 2. **SQL Server Authentication** - Username/password authentication
 3. **Azure Active Directory** - Integrated authentication for Azure SQL
-4. **Entra Integrated** - Microsoft Entra ID authentication using an Azure DevOps Service Connection (`connectedService:AzureRM`), supporting Service Principal (Client Secret), Workload Identity Federation (OIDC token), Managed Identity, and direct Access Tokens. The task dynamically acquires an Azure SQL access token (scoped to `https://database.windows.net/.default` or sovereign cloud equivalent) and passes it to SqlPackage via the `/AccessToken:<token>` parameter, while automatically masking the token using `tl.setSecret()`.
+4. **Entra Integrated** - Microsoft Entra ID authentication using an Azure DevOps Service Connection (`connectedService:AzureRM`), supporting Service Principal (Client Secret), Workload Identity Federation (the task requests an OIDC token for the connection from Azure DevOps and exchanges it with Microsoft Entra ID as a client assertion), Managed Identity, and direct Access Tokens. The task dynamically acquires an Azure SQL access token (scoped to `https://database.windows.net/.default` or sovereign cloud equivalent) and passes it to SqlPackage via the `/AccessToken:<token>` parameter, while automatically masking the token using `tl.setSecret()`.
 
 ### Dual Connection Modes
 - **Server Details** - Specify server, database, and authentication separately
