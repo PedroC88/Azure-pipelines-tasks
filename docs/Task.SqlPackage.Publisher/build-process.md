@@ -142,13 +142,13 @@ After packaging, upload the `.vsix` file to Azure DevOps:
 The pipeline is split into two workflows:
 
 **CI** (`.github/workflows/ci-publisher.yml`)
-1. Triggers on changes to `src/Services/Task.SqlPackage.Publisher/**` (push to develop, pull requests, manual)
+1. Triggers on changes to `src/Services/Task.SqlPackage.Publisher/**` (push to main, pull requests, manual)
 2. Runs lint, tests, and builds the VSIX package
 3. Always uploads the VSIX (plus its version) as a workflow artifact, including for pull requests
 4. Never publishes or creates releases
 
 **CD** (`.github/workflows/cd-publisher.yml`)
-1. Triggers when the CI workflow completes successfully on develop; it never runs for pull request builds
+1. Triggers when the CI workflow completes successfully on main; it never runs for pull request builds
 2. Downloads the VSIX artifact from that CI run (it does not rebuild)
 3. Creates the GitHub release for the extension version
 4. Publishes the same VSIX to the Azure DevOps Marketplace without waiting for validation
@@ -156,7 +156,7 @@ The pipeline is split into two workflows:
 
 ### Manual CD Trigger
 
-CD can be started manually (from `develop`) with the `run_id` of a successful, non pull request CI run to publish that run's VSIX.
+CD can be started manually (from `main`) with the `run_id` of a successful, non pull request CI run to publish that run's VSIX.
 
 ## Troubleshooting
 
@@ -193,5 +193,5 @@ CD can be started manually (from `develop`) with the `run_id` of a successful, n
 4. Update version numbers (if needed)
 5. Run `npm run package` to create VSIX
 6. Test VSIX in Azure DevOps
-7. Commit and push to develop branch
+7. Commit and push to main branch
 8. GitHub Actions automatically builds and publishes

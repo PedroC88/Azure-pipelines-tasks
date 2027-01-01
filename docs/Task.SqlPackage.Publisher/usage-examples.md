@@ -365,7 +365,7 @@ steps:
 ### Environment-Specific Variables
 ```yaml
 variables:
-- ${{ if eq(variables['Build.SourceBranchName'], 'develop') }}:
+- ${{ if eq(variables['Build.SourceBranchName'], 'main') }}:
   - group: DatabaseCredentials-Dev
 - ${{ if eq(variables['Build.SourceBranchName'], 'main') }}:
   - group: DatabaseCredentials-Prod

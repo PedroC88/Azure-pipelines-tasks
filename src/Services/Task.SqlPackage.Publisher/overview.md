@@ -2,9 +2,19 @@
 
 Deploy SQL Server DACPAC files using SqlPackage or run SQL scripts with sqlcmd. Cross-platform support for Windows, Linux, and macOS agents.
 
+## 💡 Why this task?
+
+The standard SQL deployment task that ships with Azure DevOps expects a SqlPackage version that was provisioned beforehand, at a specific location on the agent. That works well on Microsoft-hosted agents and on self-hosted agents with the software preinstalled. It works less well in environments with a limited number of self-hosted agents that have to build and deploy many different kinds of applications. There, every piece of preinstalled software is one more thing that can conflict with what another team needs, so keeping the preinstalled footprint small reduces errors caused by software version compatibility.
+
+This task lets you deploy database projects (DACPACs) or run SQL scripts with sqlcmd **without preinstalling anything**. Each repository provisions the exact version of SqlPackage or sqlcmd it needs, when its pipeline runs, without affecting any other repository that uses the same agents:
+
+- Tools are downloaded on demand and kept in the agent tools cache (or in a per-version folder under `installDirectory`), so a version is downloaded once per agent and reused afterwards.
+- A tool is only added to the PATH of the pipeline job that runs the task. Nothing is installed system-wide, so two pipelines on the same agent can use different versions side by side.
+- Pin an exact version (for example `sqlPackageVersionSpec: '170.2.70.1'`) for repeatable deployments, or use `latest`.
+
 ## 📄 License
 
-MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blob/develop/LICENSE) for details.
+MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blob/main/LICENSE) for details.
 
 ## 🚀 Quick Start
 
