@@ -97,7 +97,7 @@ The three versions must match; the CI build fails when `task.json` and `vss-exte
 
 **Who bumps the version:**
 - **Dependabot pull requests** are bumped automatically. The `Bump Version` workflow (`.github/workflows/bump-version.yml`) raises the patch version relative to `main` (`2.0.1` becomes `2.0.2`), updates all version files, adds a `## v2.0.2` entry to `version-history.md` that lists the updated dependencies, pushes the commit to the pull request branch and starts CI again on it.
-- **Pull requests from people** bump the version themselves (`node .github/scripts/bump-version.js --dir src/Services/Task.SqlPackage.Publisher --base-ref origin/main --history docs/Task.SqlPackage.Publisher/version-history.md --note "What changed"` does it for you). The CI step `Check version bump` fails when a pull request changes the extension without raising the version.
+- **Pull requests from people** can opt in to the same automatic bump by adding the label `bump-version` (the history entry then uses the PR title). Otherwise they bump the version themselves (`node .github/scripts/bump-version.js --dir src/Services/Task.SqlPackage.Publisher --base-ref origin/main --history docs/Task.SqlPackage.Publisher/version-history.md --note "What changed"` does it for you). The CI step `Check version bump` fails when a pull request changes the extension without raising the version.
 - The script is idempotent: when the branch version is already higher than `main`, nothing changes.
 
 **Version Scheme (semantic versioning):**

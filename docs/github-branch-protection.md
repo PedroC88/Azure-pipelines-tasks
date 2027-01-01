@@ -22,7 +22,7 @@ What the `build` check verifies on every PR:
 - the TypeScript build and the `.vsix` package
 - the `.vsix` contains every file the task needs at runtime, the `task.json` handlers point at real files, the task and extension versions match, and the packaged `index.js` loads
 
-**Version bumps.** Commits pushed by a workflow do not start other workflows, so after the `Bump Version` workflow pushes a version bump to a Dependabot branch it starts CI on that branch with `workflow_dispatch`. That run reports the `build` check on the bump commit, which is what lets the pull request merge. If a Dependabot PR ever waits on a check that never arrives, run `CI - SqlPackage Publisher` manually on its branch (Actions tab, Run workflow).
+**Version bumps.** Commits pushed by a workflow do not start other workflows, so after the `Bump Version` workflow pushes a version bump to a Dependabot branch it starts CI on that branch with `workflow_dispatch`. That run reports the `build` check on the bump commit, which is what lets the pull request merge. The same workflow runs on any same-repository PR that carries the `bump-version` label (create the label once in the repository). If a Dependabot PR ever waits on a check that never arrives, run `CI - SqlPackage Publisher` manually on its branch (Actions tab, Run workflow).
 
 **The Dependabot auto-merge workflow depends on this.** It runs `gh pr merge --auto`, which merges as soon as the *required* checks pass. If `build` is not marked as required, an auto-merge PR does not wait for it.
 
