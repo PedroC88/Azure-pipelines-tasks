@@ -21,7 +21,13 @@
     "SqlPackage",
     "Database",
     "DACPAC",
-    "SQL Server"
+    "SQL Server",
+    "Azure SQL",
+    "sqlcmd",
+    "T-SQL",
+    "Database Deployment",
+    "Entra ID",
+    "Managed Identity"
   ],
   "content": {
     "details": {
@@ -56,6 +62,17 @@
   "icons": {
     "default": "icon.png"
   },
+  "screenshots": [
+    {
+      "path": "images/sql-dacpac-deployment.png"
+    },
+    {
+      "path": "images/sql-file-deployment.png"
+    },
+    {
+      "path": "images/sql-script-deployment.png"
+    }
+  ],
   "files": [
     {
       "path": "SqlPackagePublisher"
@@ -66,6 +83,10 @@
     },
     {
       "path": "icon.png",
+      "addressable": true
+    },
+    {
+      "path": "images",
       "addressable": true
     }
   ],

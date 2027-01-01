@@ -24,7 +24,33 @@ This task lets you deploy database projects (DACPACs) or run SQL scripts with sq
 
 ## Usage
 
+### Deploy a DACPAC
+
+In the pipeline editor:
+
+![SqlPackage Publisher configured to deploy a DACPAC file](images/sql-dacpac-deployment.png)
+
+In YAML:
+
+```yaml
+- task: SqlPackagePublisher@2
+  inputs:
+    dacpacFile: '$(System.DefaultWorkingDirectory)/**/*.dacpac'
+    targetMethod: server
+    serverName: '$(SqlServer)'
+    databaseName: '$(DatabaseName)'
+    authenticationType: sqlServerAuthentication
+    sqlUsername: '$(SqlUser)'
+    sqlPassword: '$(SqlPassword)'
+```
+
 ### Execute a SQL Script File
+
+In the pipeline editor:
+
+![SqlPackage Publisher configured to run a SQL script file](images/sql-file-deployment.png)
+
+In YAML:
 
 ```yaml
 - task: SqlPackagePublisher@2
@@ -41,6 +67,12 @@ This task lets you deploy database projects (DACPACs) or run SQL scripts with sq
 ```
 
 ### Execute Inline SQL
+
+In the pipeline editor:
+
+![SqlPackage Publisher configured to run an inline SQL script](images/sql-script-deployment.png)
+
+In YAML:
 
 ```yaml
 - task: SqlPackagePublisher@2

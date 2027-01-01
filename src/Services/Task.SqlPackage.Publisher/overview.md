@@ -18,6 +18,12 @@ MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blo
 
 ## 🚀 Quick Start
 
+Deploy a DACPAC. Configure it in the pipeline editor:
+
+![SqlPackage Publisher configured to deploy a DACPAC file](images/sql-dacpac-deployment.png)
+
+Or the same thing in YAML:
+
 ```yaml
 - task: SqlPackagePublisher@2
   inputs:
@@ -67,7 +73,11 @@ MIT License. See [LICENSE](https://github.com/PedroC88/Azure-pipelines-tasks/blo
 
 ### Run a SQL Script File
 
-Install sqlcmd with the companion task before selecting SQL script mode:
+sqlcmd is downloaded automatically when a SQL script mode is selected. In the pipeline editor:
+
+![SqlPackage Publisher configured to run a SQL script file](images/sql-file-deployment.png)
+
+In YAML:
 
 ```yaml
 - task: SqlPackagePublisher@2
@@ -83,6 +93,12 @@ Install sqlcmd with the companion task before selecting SQL script mode:
 ```
 
 ### Run Inline SQL
+
+In the pipeline editor:
+
+![SqlPackage Publisher configured to run an inline SQL script](images/sql-script-deployment.png)
+
+In YAML:
 
 ```yaml
 - task: SqlPackagePublisher@2
