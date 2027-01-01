@@ -209,7 +209,7 @@
       "defaultValue": "",
       "required": true,
       "helpMarkDown": "sqlcmd version to use, for example '1', '1.8' or an exact version such as '1.8.0'. A partial version uses the newest release that starts with it.",
-      "visibleRule": "versionType = specific && (taskNameSelector = SqlTask || taskNameSelector = InlineSqlTask)",
+      "visibleRule": "versionType = specific && taskNameSelector != DacpacTask",
       "groupName": "advanced"
     },
     {
