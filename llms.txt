@@ -12,7 +12,7 @@
 ## Help
 
 - [Troubleshooting](docs/Task.SqlPackage.Publisher/troubleshooting.md)
-- [Support policy](SUPPORT.md) and [privacy policy](PRIVACY.md)
+- [Support policy](SUPPORT.md), [security policy](SECURITY.md) and [privacy policy](PRIVACY.md)
 - [Version history](docs/Task.SqlPackage.Publisher/version-history.md): releases, breaking changes and migration notes
 
 ## Contribute
